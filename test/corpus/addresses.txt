@@ -1,10 +1,10 @@
 ==================
-exposes addresses, negation, and the selected function
+Exposes addresses, negation, and the selected function
 :language(posix_sed)
 ==================
 001,$!s|a|b|g
 
-------------------
+---
 
 (script
   (command_list
@@ -37,13 +37,13 @@ exposes addresses, negation, and the selected function
     (command_separator)))
 
 ==================
-keeps an append function after an address and a blank
+Keeps an append function after an address and a blank
 :language(posix_sed)
 ==================
 1 a\
 x
 
-------------------
+---
 
 (script
   (command_list
@@ -60,13 +60,61 @@ x
     (command_separator)))
 
 ==================
-keeps an insert function after a last-line address and negation
+Keeps a read function after address blanks and negation
+:language(posix_sed)
+==================
+2 !r file
+
+---
+
+(script
+  (command_list
+    (editing_command
+      (address_clause
+        (address
+          (line_number_address)))
+      (negation
+        (negation_operator))
+      (function
+        (read_function
+          (function_verb)
+          (rfile
+            (file_literal)))))
+    (command_separator)))
+
+==================
+An address separator is a direct leaf
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+1,2p
+
+---
+
+0:0 - 1:0   script
+0:0 - 1:0     command_list
+0:0 - 0:4       editing_command
+0:0 - 0:3         addresses: address_clause
+0:0 - 0:1           first: address
+0:0 - 0:1             line_number_address `1`
+0:1 - 0:2           separator: address_separator `,`
+0:2 - 0:3           second: address
+0:2 - 0:3             line_number_address `2`
+0:3 - 0:4         function: function
+0:3 - 0:4           print_function
+0:3 - 0:4             verb: function_verb `p`
+0:4 - 1:0       command_separator
+0:4 - 0:5         `\n`
+
+==================
+Keeps an insert function after a last-line address and negation
 :language(posix_sed)
 ==================
 $!i\
 y
 
-------------------
+---
 
 (script
   (command_list
@@ -85,35 +133,12 @@ y
     (command_separator)))
 
 ==================
-keeps a read function after address blanks and negation
-:language(posix_sed)
-==================
-2 !r file
-
-------------------
-
-(script
-  (command_list
-    (editing_command
-      (address_clause
-        (address
-          (line_number_address)))
-      (negation
-        (negation_operator))
-      (function
-        (read_function
-          (function_verb)
-          (rfile
-            (file_literal)))))
-    (command_separator)))
-
-==================
-keeps a quit function after a last-line address and a blank
+Keeps a quit function after a last-line address and a blank
 :language(posix_sed)
 ==================
 $ q
 
-------------------
+---
 
 (script
   (command_list
@@ -127,12 +152,12 @@ $ q
     (command_separator)))
 
 ==================
-classifies blanks after address negation
+Classifies blanks after address negation
 :language(posix_sed)
 ==================
 1! p
 
-------------------
+---
 
 (script
   (command_list
@@ -159,7 +184,7 @@ Both omitted addresses retain their separator
 ==================
 ,p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -186,7 +211,7 @@ An excess address unit owns its separator and address
 ==================
 1,2q
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -207,13 +232,13 @@ An excess address unit owns its separator and address
 0:4 - 0:5         `\n`
 
 ==================
-recovers an unterminated excess context address at a newline
+Recovers an unterminated excess context address at a newline
 :language(posix_sed)
 ==================
 1,2/
 p
 
-------------------
+---
 
 (script
   (command_list
@@ -254,7 +279,7 @@ Duplicate negation owns its operator leaf
 ==================
 !!p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -272,12 +297,12 @@ Duplicate negation owns its operator leaf
 0:3 - 0:4         `\n`
 
 ==================
-owns a duplicate negation operator after a blank
+Owns a duplicate negation operator after a blank
 :language(posix_sed)
 ==================
 ! !p
 
-------------------
+---
 
 (script
   (command_list
@@ -298,12 +323,12 @@ owns a duplicate negation operator after a blank
     (command_separator)))
 
 ==================
-owns repeated negation operators before a blank
+Owns repeated negation operators before a blank
 :language(posix_sed)
 ==================
 !!! p
 
-------------------
+---
 
 (script
   (command_list
@@ -335,7 +360,7 @@ An address before a label belongs to an excess-address issue
 ==================
 1:x
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -355,61 +380,6 @@ An address before a label belongs to an excess-address issue
 0:3 - 0:4         `\n`
 
 ==================
-classifies an excess address range before a label function
-:language(posix_sed)
-==================
-1,2:x
-
-------------------
-
-(script
-  (command_list
-    (editing_command
-      (address_clause
-        (syntax_issue
-          (nonconforming_syntax
-            (excess_address
-              (address
-                (line_number_address)))))
-        (syntax_issue
-          (nonconforming_syntax
-            (excess_address
-              (address_separator)
-              (address
-                (line_number_address))))))
-      (function
-        (label_function
-          (function_verb)
-          (label
-            (label_literal)))))
-    (command_separator)))
-
-==================
-classifies an excess address before a line-number function
-:language(posix_sed)
-==================
-1,2=
-
-------------------
-
-(script
-  (command_list
-    (editing_command
-      (address_clause
-        (address
-          (line_number_address))
-        (syntax_issue
-          (nonconforming_syntax
-            (excess_address
-              (address_separator)
-              (address
-                (line_number_address))))))
-      (function
-        (line_number_function
-          (function_verb))))
-    (command_separator)))
-
-==================
 A third address retains its separator inside an excess issue
 :language(posix_sed)
 :language(posix_sed_ere)
@@ -417,7 +387,7 @@ A third address retains its separator inside an excess issue
 ==================
 1,2,3p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -441,12 +411,12 @@ A third address retains its separator inside an excess issue
 0:6 - 0:7         `\n`
 
 ==================
-classifies two excess addresses before a write function
+Classifies two excess addresses before a write function
 :language(posix_sed)
 ==================
 1,2,3,4w f
 
-------------------
+---
 
 (script
   (command_list
@@ -484,7 +454,7 @@ Blank-separated addresses remain excess before a label at a newline
 ==================
 1 2:x
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -512,12 +482,12 @@ Blank-separated addresses remain excess before a label at a newline
 0:5 - 0:6         `\n`
 
 ==================
-classifies blank-separated excess addresses before a comment function
+Classifies blank-separated excess addresses before a comment function
 :language(posix_sed)
 ==================
 1 2#x
 
-------------------
+---
 
 (script
   (command_list
@@ -544,12 +514,12 @@ classifies blank-separated excess addresses before a comment function
     (command_separator)))
 
 ==================
-classifies a blank-separated excess address before a quit function
+Classifies a blank-separated excess address before a quit function
 :language(posix_sed)
 ==================
 1 2q
 
-------------------
+---
 
 (script
   (command_list
@@ -571,12 +541,12 @@ classifies a blank-separated excess address before a quit function
     (command_separator)))
 
 ==================
-classifies a blank-separated third address before a print function
+Classifies a blank-separated third address before a print function
 :language(posix_sed)
 ==================
 1,2 3p
 
-------------------
+---
 
 (script
   (command_list
@@ -608,7 +578,7 @@ An excess address unit retains a nested omission
 ==================
 1,q
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -630,12 +600,12 @@ An excess address unit retains a nested omission
 0:3 - 0:4         `\n`
 
 ==================
-keeps an omitted leading address before an excess address
+Keeps an omitted leading address before an excess address
 :language(posix_sed)
 ==================
 ,2q
 
-------------------
+---
 
 (script
   (command_list
@@ -656,12 +626,12 @@ keeps an omitted leading address before an excess address
     (command_separator)))
 
 ==================
-keeps an omitted leading address before an omitted excess address
+Keeps an omitted leading address before an omitted excess address
 :language(posix_sed)
 ==================
 ,q
 
-------------------
+---
 
 (script
   (command_list
@@ -683,12 +653,12 @@ keeps an omitted leading address before an omitted excess address
     (command_separator)))
 
 ==================
-owns a blank before an excess address separator
+Owns a blank before an excess address separator
 :language(posix_sed)
 ==================
 1,2 ,3p
 
-------------------
+---
 
 (script
   (command_list
@@ -715,12 +685,12 @@ owns a blank before an excess address separator
     (command_separator)))
 
 ==================
-keeps an excess address before negation and a following command
+Keeps an excess address before negation and a following command
 :language(posix_sed)
 ==================
 1,2!q;p
 
-------------------
+---
 
 (script
   (command_list
@@ -747,13 +717,13 @@ keeps an excess address before negation and a following command
     (command_separator)))
 
 ==================
-keeps an excess address inside a block command
+Keeps an excess address inside a block command
 :language(posix_sed)
 ==================
 {1,2q
 }
 
-------------------
+---
 
 (script
   (command_list
@@ -787,7 +757,7 @@ An omitted leading address retains the second address
 ==================
 ,2p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -813,7 +783,7 @@ An omitted second address belongs to its address clause
 ==================
 1,p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -832,12 +802,12 @@ An omitted second address belongs to its address clause
 0:3 - 0:4         `\n`
 
 ==================
-keeps an address separator after a nonconforming blank
+Keeps an address separator after a nonconforming blank
 :language(posix_sed)
 ==================
 1 ,2p
 
-------------------
+---
 
 (script
   (command_list
@@ -858,12 +828,12 @@ keeps an address separator after a nonconforming blank
     (command_separator)))
 
 ==================
-keeps an address separator before a nonconforming blank
+Keeps an address separator before a nonconforming blank
 :language(posix_sed)
 ==================
 1, 2p
 
-------------------
+---
 
 (script
   (command_list
@@ -891,7 +861,7 @@ Blank runs on both sides of a separator remain independent
 ==================
 1 , 2p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -917,36 +887,12 @@ Blank runs on both sides of a separator remain independent
 0:6 - 0:7         `\n`
 
 ==================
-classifies a missing separator between line-number addresses
-:language(posix_sed)
-==================
-1 2p
-
-------------------
-
-(script
-  (command_list
-    (editing_command
-      (address_clause
-        (address
-          (line_number_address))
-        (syntax_issue
-          (nonconforming_syntax
-            (missing_address_separator)))
-        (address
-          (line_number_address)))
-      (function
-        (print_function
-          (function_verb))))
-    (command_separator)))
-
-==================
-classifies a missing separator before a context address
+Classifies a missing separator before a context address
 :language(posix_sed)
 ==================
 1/ab/p
 
-------------------
+---
 
 (script
   (command_list
@@ -979,12 +925,12 @@ classifies a missing separator before a context address
     (command_separator)))
 
 ==================
-keeps an omitted leading address before an excess last-line address
+Keeps an omitted leading address before an excess last-line address
 :language(posix_sed)
 ==================
 ,1$p
 
-------------------
+---
 
 (script
   (command_list
@@ -1010,12 +956,12 @@ keeps an omitted leading address before an excess last-line address
     (command_separator)))
 
 ==================
-keeps an address separator between an omission and a nonconforming blank
+Keeps an address separator between an omission and a nonconforming blank
 :language(posix_sed)
 ==================
 , 1p
 
-------------------
+---
 
 (script
   (command_list
@@ -1044,7 +990,7 @@ Blanks before the function follow an omitted second address
 ==================
 1, p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -1070,7 +1016,7 @@ A function blank after an omitted address is outside the address clause
 ==================
 1 , p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -1099,7 +1045,7 @@ A final address has a missing function
 :cst
 ==================
 1
-------------------
+---
 
 0:0 - 0:1   script
 0:0 - 0:1     command_list
@@ -1112,11 +1058,11 @@ A final address has a missing function
 0:1 - 0:1             missing_function
 
 ==================
-preserves final negation without synthesizing a function
+Preserves final negation without synthesizing a function
 :language(posix_sed_ere)
 ==================
 !
-------------------
+---
 
 (script
   (command_list
@@ -1128,12 +1074,12 @@ preserves final negation without synthesizing a function
           (missing_function))))))
 
 ==================
-classifies a missing function after an address at a newline
+Classifies a missing function after an address at a newline
 :language(posix_sed)
 ==================
 1
 
-------------------
+---
 
 (script
   (command_list
@@ -1153,7 +1099,7 @@ An omitted final address attaches after its separator
 :cst
 ==================
 1,
-------------------
+---
 
 0:0 - 0:2   script
 0:0 - 0:2     command_list
@@ -1178,7 +1124,7 @@ A newline makes address omission and missing function non-incomplete
 1,
 p
 
-------------------
+---
 
 0:0 - 2:0   script
 0:0 - 2:0     command_list
@@ -1209,7 +1155,7 @@ A separator at EOF distinguishes leading and trailing omissions
 :cst
 ==================
 ,
-------------------
+---
 
 0:0 - 0:1   script
 0:0 - 0:1     command_list
@@ -1233,7 +1179,7 @@ A final excess address unit retains its omitted operand
 :cst
 ==================
 1,2,
-------------------
+---
 
 0:0 - 0:4   script
 0:0 - 0:4     command_list
@@ -1262,7 +1208,7 @@ Separator blanks precede an omitted final address
 :cst
 ==================
 1 , 
-------------------
+---
 
 0:0 - 0:4   script
 0:0 - 0:4     command_list
@@ -1289,7 +1235,7 @@ Blank-separated addresses remain excess before a label at EOF
 :cst
 ==================
 1 2:x
-------------------
+---
 
 0:0 - 0:5   script
 0:0 - 0:5     command_list
@@ -1321,7 +1267,7 @@ An adjacent context address remains excess before quit (BRE)
 ==================
 1/ab/q
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -1358,216 +1304,13 @@ An adjacent context address remains excess before quit (BRE)
 0:6 - 0:7         `\n`
 
 ==================
-Separator blank runs retain their own source leaves
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-1 	, 	2p
-
-------------------
-
-0:0 - 1:0   script
-0:0 - 1:0     command_list
-0:0 - 0:8       editing_command
-0:0 - 0:7         addresses: address_clause
-0:0 - 0:1           first: address
-0:0 - 0:1             line_number_address `1`
-0:1 - 0:3           issue: syntax_issue
-0:1 - 0:3             nonconforming_syntax
-0:1 - 0:3               blanks_around_address_separator
-0:1 - 0:3                 blank ` \t`
-0:3 - 0:4           separator: address_separator `,`
-0:4 - 0:6           issue: syntax_issue
-0:4 - 0:6             nonconforming_syntax
-0:4 - 0:6               blanks_around_address_separator
-0:4 - 0:6                 blank ` \t`
-0:6 - 0:7           second: address
-0:6 - 0:7             line_number_address `2`
-0:7 - 0:8         function: function
-0:7 - 0:8           print_function
-0:7 - 0:8             verb: function_verb `p`
-0:8 - 1:0       command_separator
-0:8 - 0:9         `\n`
-
-==================
-Negation blank runs retain their own source leaf
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-! 	p
-
-------------------
-
-0:0 - 1:0   script
-0:0 - 1:0     command_list
-0:0 - 0:4       editing_command
-0:0 - 0:3         negation: negation
-0:0 - 0:1           operator: negation_operator `!`
-0:1 - 0:3           issue: syntax_issue
-0:1 - 0:3             unspecified_syntax
-0:1 - 0:3               blanks_after_negation
-0:1 - 0:3                 blank ` \t`
-0:3 - 0:4         function: function
-0:3 - 0:4           print_function
-0:3 - 0:4             verb: function_verb `p`
-0:4 - 1:0       command_separator
-0:4 - 0:5         `\n`
-
-==================
-Blanks before the function follow both omitted addresses
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-, p
-
-------------------
-
-0:0 - 1:0   script
-0:0 - 1:0     command_list
-0:0 - 0:3       editing_command
-0:0 - 0:1         addresses: address_clause
-0:0 - 0:0           issue: syntax_issue
-0:0 - 0:0             undefined_syntax
-0:0 - 0:0               omitted_address
-0:0 - 0:1           separator: address_separator `,`
-0:1 - 0:1           issue: syntax_issue
-0:1 - 0:1             undefined_syntax
-0:1 - 0:1               omitted_address
-0:2 - 0:3         function: function
-0:2 - 0:3           print_function
-0:2 - 0:3             verb: function_verb `p`
-0:3 - 1:0       command_separator
-0:3 - 0:4         `\n`
-
-==================
-A leading blank is outside a command with omitted addresses
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
- ,p
-
-------------------
-
-0:0 - 1:0   script
-0:1 - 1:0     command_list
-0:1 - 0:3       editing_command
-0:1 - 0:2         addresses: address_clause
-0:1 - 0:1           issue: syntax_issue
-0:1 - 0:1             undefined_syntax
-0:1 - 0:1               omitted_address
-0:1 - 0:2           separator: address_separator `,`
-0:2 - 0:2           issue: syntax_issue
-0:2 - 0:2             undefined_syntax
-0:2 - 0:2               omitted_address
-0:2 - 0:3         function: function
-0:2 - 0:3           print_function
-0:2 - 0:3             verb: function_verb `p`
-0:3 - 1:0       command_separator
-0:3 - 0:4         `\n`
-
-==================
-A leading tab is outside a command with an omitted first address
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-	,2p
-
-------------------
-
-0:0 - 1:0   script
-0:1 - 1:0     command_list
-0:1 - 0:4       editing_command
-0:1 - 0:3         addresses: address_clause
-0:1 - 0:1           issue: syntax_issue
-0:1 - 0:1             undefined_syntax
-0:1 - 0:1               omitted_address
-0:1 - 0:2           separator: address_separator `,`
-0:2 - 0:3           second: address
-0:2 - 0:3             line_number_address `2`
-0:3 - 0:4         function: function
-0:3 - 0:4           print_function
-0:3 - 0:4             verb: function_verb `p`
-0:4 - 1:0       command_separator
-0:4 - 0:5         `\n`
-
-==================
-A block command excludes its blank before omitted addresses
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-{
- ,p
-}
-
-------------------
-
-0:0 - 3:0   script
-0:0 - 3:0     command_list
-0:0 - 2:1       editing_command
-0:0 - 2:1         function: function
-0:0 - 2:1           block_function
-0:0 - 0:1             verb: function_verb `{`
-0:1 - 2:0             commands: command_list
-0:1 - 0:1               empty_command
-0:1 - 1:0               command_separator
-0:1 - 0:2                 `\n`
-1:1 - 1:3               editing_command
-1:1 - 1:2                 addresses: address_clause
-1:1 - 1:1                   issue: syntax_issue
-1:1 - 1:1                     undefined_syntax
-1:1 - 1:1                       omitted_address
-1:1 - 1:2                   separator: address_separator `,`
-1:2 - 1:2                   issue: syntax_issue
-1:2 - 1:2                     undefined_syntax
-1:2 - 1:2                       omitted_address
-1:2 - 1:3                 function: function
-1:2 - 1:3                   print_function
-1:2 - 1:3                     verb: function_verb `p`
-1:3 - 2:0               command_separator
-1:3 - 1:4                 `\n`
-2:0 - 2:1             closing: closing_brace `}`
-2:1 - 3:0       command_separator
-2:1 - 2:2         `\n`
-
-==================
-An address separator is a direct leaf
-:language(posix_sed)
-:language(posix_sed_ere)
-:cst
-==================
-1,2p
-
-------------------
-
-0:0 - 1:0   script
-0:0 - 1:0     command_list
-0:0 - 0:4       editing_command
-0:0 - 0:3         addresses: address_clause
-0:0 - 0:1           first: address
-0:0 - 0:1             line_number_address `1`
-0:1 - 0:2           separator: address_separator `,`
-0:2 - 0:3           second: address
-0:2 - 0:3             line_number_address `2`
-0:3 - 0:4         function: function
-0:3 - 0:4           print_function
-0:3 - 0:4             verb: function_verb `p`
-0:4 - 1:0       command_separator
-0:4 - 0:5         `\n`
-
-==================
 An adjacent context address remains excess before quit (ERE)
 :language(posix_sed_ere)
 :cst
 ==================
 1/ab/q
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -1600,6 +1343,184 @@ An adjacent context address remains excess before quit (ERE)
 0:6 - 0:7         `\n`
 
 ==================
+Separator blank runs retain their own source leaves
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+1 	, 	2p
+
+---
+
+0:0 - 1:0   script
+0:0 - 1:0     command_list
+0:0 - 0:8       editing_command
+0:0 - 0:7         addresses: address_clause
+0:0 - 0:1           first: address
+0:0 - 0:1             line_number_address `1`
+0:1 - 0:3           issue: syntax_issue
+0:1 - 0:3             nonconforming_syntax
+0:1 - 0:3               blanks_around_address_separator
+0:1 - 0:3                 blank ` \t`
+0:3 - 0:4           separator: address_separator `,`
+0:4 - 0:6           issue: syntax_issue
+0:4 - 0:6             nonconforming_syntax
+0:4 - 0:6               blanks_around_address_separator
+0:4 - 0:6                 blank ` \t`
+0:6 - 0:7           second: address
+0:6 - 0:7             line_number_address `2`
+0:7 - 0:8         function: function
+0:7 - 0:8           print_function
+0:7 - 0:8             verb: function_verb `p`
+0:8 - 1:0       command_separator
+0:8 - 0:9         `\n`
+
+==================
+Negation blank runs retain their own source leaf
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+! 	p
+
+---
+
+0:0 - 1:0   script
+0:0 - 1:0     command_list
+0:0 - 0:4       editing_command
+0:0 - 0:3         negation: negation
+0:0 - 0:1           operator: negation_operator `!`
+0:1 - 0:3           issue: syntax_issue
+0:1 - 0:3             unspecified_syntax
+0:1 - 0:3               blanks_after_negation
+0:1 - 0:3                 blank ` \t`
+0:3 - 0:4         function: function
+0:3 - 0:4           print_function
+0:3 - 0:4             verb: function_verb `p`
+0:4 - 1:0       command_separator
+0:4 - 0:5         `\n`
+
+==================
+Blanks before the function follow both omitted addresses
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+, p
+
+---
+
+0:0 - 1:0   script
+0:0 - 1:0     command_list
+0:0 - 0:3       editing_command
+0:0 - 0:1         addresses: address_clause
+0:0 - 0:0           issue: syntax_issue
+0:0 - 0:0             undefined_syntax
+0:0 - 0:0               omitted_address
+0:0 - 0:1           separator: address_separator `,`
+0:1 - 0:1           issue: syntax_issue
+0:1 - 0:1             undefined_syntax
+0:1 - 0:1               omitted_address
+0:2 - 0:3         function: function
+0:2 - 0:3           print_function
+0:2 - 0:3             verb: function_verb `p`
+0:3 - 1:0       command_separator
+0:3 - 0:4         `\n`
+
+==================
+A leading blank is outside a command with omitted addresses
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+ ,p
+
+---
+
+0:0 - 1:0   script
+0:1 - 1:0     command_list
+0:1 - 0:3       editing_command
+0:1 - 0:2         addresses: address_clause
+0:1 - 0:1           issue: syntax_issue
+0:1 - 0:1             undefined_syntax
+0:1 - 0:1               omitted_address
+0:1 - 0:2           separator: address_separator `,`
+0:2 - 0:2           issue: syntax_issue
+0:2 - 0:2             undefined_syntax
+0:2 - 0:2               omitted_address
+0:2 - 0:3         function: function
+0:2 - 0:3           print_function
+0:2 - 0:3             verb: function_verb `p`
+0:3 - 1:0       command_separator
+0:3 - 0:4         `\n`
+
+==================
+A leading tab is outside a command with an omitted first address
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+	,2p
+
+---
+
+0:0 - 1:0   script
+0:1 - 1:0     command_list
+0:1 - 0:4       editing_command
+0:1 - 0:3         addresses: address_clause
+0:1 - 0:1           issue: syntax_issue
+0:1 - 0:1             undefined_syntax
+0:1 - 0:1               omitted_address
+0:1 - 0:2           separator: address_separator `,`
+0:2 - 0:3           second: address
+0:2 - 0:3             line_number_address `2`
+0:3 - 0:4         function: function
+0:3 - 0:4           print_function
+0:3 - 0:4             verb: function_verb `p`
+0:4 - 1:0       command_separator
+0:4 - 0:5         `\n`
+
+==================
+A block command excludes its blank before omitted addresses
+:language(posix_sed)
+:language(posix_sed_ere)
+:cst
+==================
+{
+ ,p
+}
+
+---
+
+0:0 - 3:0   script
+0:0 - 3:0     command_list
+0:0 - 2:1       editing_command
+0:0 - 2:1         function: function
+0:0 - 2:1           block_function
+0:0 - 0:1             verb: function_verb `{`
+0:1 - 2:0             commands: command_list
+0:1 - 0:1               empty_command
+0:1 - 1:0               command_separator
+0:1 - 0:2                 `\n`
+1:1 - 1:3               editing_command
+1:1 - 1:2                 addresses: address_clause
+1:1 - 1:1                   issue: syntax_issue
+1:1 - 1:1                     undefined_syntax
+1:1 - 1:1                       omitted_address
+1:1 - 1:2                   separator: address_separator `,`
+1:2 - 1:2                   issue: syntax_issue
+1:2 - 1:2                     undefined_syntax
+1:2 - 1:2                       omitted_address
+1:2 - 1:3                 function: function
+1:2 - 1:3                   print_function
+1:2 - 1:3                     verb: function_verb `p`
+1:3 - 2:0               command_separator
+1:3 - 1:4                 `\n`
+2:0 - 2:1             closing: closing_brace `}`
+2:1 - 3:0       command_separator
+2:1 - 2:2         `\n`
+
+==================
 A duplicate negation after an address retains its operator
 :language(posix_sed)
 :language(posix_sed_ere)
@@ -1607,7 +1528,7 @@ A duplicate negation after an address retains its operator
 ==================
 1!!p
 
-------------------
+---
 
 0:0 - 1:0   script
 0:0 - 1:0     command_list
@@ -1626,3 +1547,82 @@ A duplicate negation after an address retains its operator
 0:3 - 0:4             verb: function_verb `p`
 0:4 - 1:0       command_separator
 0:4 - 0:5         `\n`
+
+==================
+Classifies an excess address range before a label function
+:language(posix_sed)
+==================
+1,2:x
+
+---
+
+(script
+  (command_list
+    (editing_command
+      (address_clause
+        (syntax_issue
+          (nonconforming_syntax
+            (excess_address
+              (address
+                (line_number_address)))))
+        (syntax_issue
+          (nonconforming_syntax
+            (excess_address
+              (address_separator)
+              (address
+                (line_number_address))))))
+      (function
+        (label_function
+          (function_verb)
+          (label
+            (label_literal)))))
+    (command_separator)))
+
+==================
+Classifies an excess address before a line-number function
+:language(posix_sed)
+==================
+1,2=
+
+---
+
+(script
+  (command_list
+    (editing_command
+      (address_clause
+        (address
+          (line_number_address))
+        (syntax_issue
+          (nonconforming_syntax
+            (excess_address
+              (address_separator)
+              (address
+                (line_number_address))))))
+      (function
+        (line_number_function
+          (function_verb))))
+    (command_separator)))
+
+==================
+Classifies a missing separator between line-number addresses
+:language(posix_sed)
+==================
+1 2p
+
+---
+
+(script
+  (command_list
+    (editing_command
+      (address_clause
+        (address
+          (line_number_address))
+        (syntax_issue
+          (nonconforming_syntax
+            (missing_address_separator)))
+        (address
+          (line_number_address)))
+      (function
+        (print_function
+          (function_verb))))
+    (command_separator)))

@@ -286,6 +286,16 @@
     "type": "branch_function",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "label": {
         "multiple": false,
         "required": false,
@@ -1878,6 +1888,10 @@
           "named": true
         },
         {
+          "type": "omitted_label_separator",
+          "named": true
+        },
+        {
           "type": "unexpected_command_text",
           "named": true
         },
@@ -2015,6 +2029,11 @@
   },
   {
     "type": "omitted_file_separator",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "omitted_label_separator",
     "named": true,
     "fields": {}
   },
@@ -2569,6 +2588,16 @@
     "type": "test_function",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "label": {
         "multiple": false,
         "required": false,
@@ -2652,6 +2681,11 @@
   },
   {
     "type": "text_literal",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "trailing_regular_expression_backslash",
     "named": true,
     "fields": {}
   },
@@ -2852,6 +2886,10 @@
         },
         {
           "type": "shared_range_endpoint",
+          "named": true
+        },
+        {
+          "type": "trailing_regular_expression_backslash",
           "named": true
         },
         {

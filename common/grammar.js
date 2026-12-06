@@ -260,11 +260,14 @@ function commandUnit($, block) {
       choice(newlineSeparator($), ...beforeUnmatchedBrace),
     ),
     editingCommand($, "recovered_line_terminated"),
-    prec.right(
-      seq(
-        editingCommand($, "label"),
-        optional($._blanks),
-        choice(...separators, $._label_command_end),
+    seq(
+      editingCommand($, "label"),
+      choice(
+        seq(
+          optional($._blanks),
+          choice(semicolonSeparator($), newlineSeparator($)),
+        ),
+        $._label_command_end,
       ),
     ),
   );
@@ -728,12 +731,18 @@ function functionRules() {
     ],
     optionalLabel: ($) => [
       optional(
-        seq(
-          field(
-            "separator",
-            alias($._argument_separator, $.argument_separator),
+        choice(
+          seq(
+            field(
+              "separator",
+              alias($._argument_separator, $.argument_separator),
+            ),
+            optional(field("label", $.label)),
           ),
-          optional(field("label", $.label)),
+          seq(
+            issueField($, "omitted_label_separator"),
+            field("label", $.label),
+          ),
         ),
       ),
     ],
@@ -1215,6 +1224,7 @@ function regularExpressionEscape($) {
     issueField($, "invalid_control_escape"),
     issueField($, "incomplete_control_escape"),
     issueField($, "incomplete_regular_expression_escape"),
+    issueField($, "trailing_regular_expression_backslash"),
     issueField($, "forbidden_regular_expression_newline"),
   );
 }
@@ -1290,10 +1300,8 @@ function breRules() {
 
     simple_bre: ($) =>
       seq(
-        choice(
-          seq($.nondupl_bre, repeat($.bre_dupl_symbol)),
-          issueField($, "leading_duplication_symbol"),
-        ),
+        choice($.nondupl_bre, issueField($, "leading_duplication_symbol")),
+        repeat($.bre_dupl_symbol),
       ),
 
     nondupl_bre: ($) =>
@@ -1427,6 +1435,7 @@ function missingMarkerNames() {
     "missing_rfile",
     "missing_wfile",
     "omitted_file_separator",
+    "omitted_label_separator",
     "missing_text_introducer",
     "missing_text",
     "missing_command_separator",
@@ -1704,11 +1713,11 @@ function issueDefinitions(mode) {
           },
         ]
       : []),
-    {
-      reason: "omitted_file_separator",
+    ...["omitted_file_separator", "omitted_label_separator"].map((reason) => ({
+      reason,
       outcome: "nonconforming_syntax",
-      rule: missing("omitted_file_separator"),
-    },
+      rule: missing(reason),
+    })),
     {
       reason: "excess_address",
       outcome: "nonconforming_syntax",
@@ -1823,6 +1832,11 @@ function issueDefinitions(mode) {
           $._regex_line_unterminated_address,
           $._regex_line_unterminated_substitute,
         ),
+    },
+    {
+      reason: "trailing_regular_expression_backslash",
+      outcome: "undefined_syntax",
+      rule: ($) => $._regex_trailing_backslash,
     },
     {
       reason: "forbidden_regular_expression_newline",
@@ -2028,6 +2042,7 @@ export function externalTokens(mode) {
       ? ["regex_invalid_interval_close", "regex_incomplete_interval_close"]
       : []),
     "regex_incomplete_escape",
+    "regex_trailing_backslash",
     "regex_bracket_open",
     "regex_escaped_bracket_open",
     "regex_bracket_close",

@@ -452,6 +452,65 @@ const bracketDelimiterConvergenceCases = grammars.flatMap((grammar) => [
       },
     ],
   },
+  {
+    name: `a source bracket hides a later delimiter`,
+    scope: grammar.scope,
+    source: "s/[/]/X/\n",
+    histories: [
+      {
+        source: "s//]/X/\n",
+        edits: [{ byte: 2, deleteBytes: 0, insert: "[" }],
+      },
+    ],
+  },
+  {
+    name: `a control escape takes a later delimiter`,
+    scope: grammar.scope,
+    source: "s/\\c//X/\n",
+    histories: [
+      {
+        source: "s/c//X/\n",
+        edits: [{ byte: 2, deleteBytes: 0, insert: "\\" }],
+      },
+      {
+        source: "s/\\//X/\n",
+        edits: [{ byte: 3, deleteBytes: 0, insert: "c" }],
+      },
+    ],
+  },
+  {
+    name: `a collating marker pair closes the term before the delimiter`,
+    scope: grammar.scope,
+    source: "s/[[.a.]]/X/\n",
+    histories: [
+      {
+        source: "s/[[.a..]]/X/\n",
+        edits: [{ byte: 6, deleteBytes: 1, insert: "" }],
+      },
+    ],
+  },
+  {
+    name: `a repeated collating marker keeps the delimiter in the term`,
+    scope: grammar.scope,
+    source: "s/[[.a..]]/X/\n",
+    histories: [
+      {
+        source: "s/[[.a.]]/X/\n",
+        edits: [{ byte: 6, deleteBytes: 0, insert: "." }],
+      },
+    ],
+  },
+  {
+    name: `an encoded backslash leaves a raw bracket to the delimiter search`,
+    scope: grammar.scope,
+    source: "/\\x5c[/]/p\n",
+    histories: [
+      {
+        source: "/\\x5c/]/p\n",
+        edits: [{ byte: 5, deleteBytes: 0, insert: "[" }],
+      },
+    ],
+  },
 ]);
 
 const explicitConvergenceCases = [
@@ -1074,6 +1133,43 @@ for (const grammar of grammars) {
       }
     });
   }
+
+  test(`${grammar.name}: tokens decided by a following multibyte character follow edits to its continuation bytes`, () => {
+    for (const { prefix, bytes, suffix } of [
+      { prefix: "s/\\c\\", bytes: Buffer.from("😀"), suffix: "/x/" },
+      { prefix: "s/a/\\c\\", bytes: Buffer.from("😀"), suffix: "/" },
+      { prefix: "y/\\c\\", bytes: Buffer.from("😀"), suffix: "/b/" },
+      { prefix: "a\\\n\\c\\", bytes: Buffer.from("😀"), suffix: "\n" },
+      { prefix: "sé\\c\\\\", bytes: Buffer.from("é"), suffix: "xé" },
+      { prefix: "sé\\x5c", bytes: Buffer.from("é"), suffix: "xé" },
+      {
+        prefix: "sé\\x5c\\",
+        bytes: Buffer.from([0xc3, 0xaa, 0xa9]),
+        suffix: "xé",
+      },
+      {
+        prefix: "séaé\\c",
+        bytes: Buffer.from([0xc3, 0xa9, 0xaa]),
+        suffix: "é",
+      },
+      { prefix: "yé\\c", bytes: Buffer.from([0xc3, 0xa9, 0xaa]), suffix: "bé" },
+    ]) {
+      const source = Buffer.concat([
+        Buffer.from(prefix),
+        bytes,
+        Buffer.from(suffix),
+      ]);
+      const offset = Buffer.byteLength(prefix);
+      for (let index = 1; index < bytes.length; index++) {
+        const edits = [{ byte: offset + index, deleteBytes: 1, insert: "" }];
+        assertIncrementalContract(
+          parseSuccessfully(grammar.scope, applyEdits(source, edits)),
+          parse(grammar.scope, source, edits),
+          `${JSON.stringify(prefix)}: byte ${index}`,
+        );
+      }
+    }
+  });
 
   test(`${grammar.name}: valid characters split decoding runs without merging NUL or replacement characters`, () => {
     const source = Buffer.concat([

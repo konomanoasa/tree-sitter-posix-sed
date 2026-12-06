@@ -18,6 +18,10 @@ npm install @konomanoasa/tree-sitter-posix-sed
 
 For POSIX ERE parsing, use `posix_sed_ere`.
 
+## Parsing Policy
+
+[Parsing Policy](PARSING_POLICY.md)
+
 ## Development
 
 ```sh
@@ -27,8 +31,8 @@ npm test
 
 ## Specifications
 
-- [POSIX.1-2024 sed](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/utilities/sed.html)
 - [POSIX.1-2024 regular expressions](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/basedefs/V1_chap09.html)
+- [POSIX.1-2024 sed](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/utilities/sed.html)
 
 ## License
 

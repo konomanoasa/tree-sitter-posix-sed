@@ -228,6 +228,7 @@ static void test_only_the_default_state_serializes_empty(void) {
     {.delimiter = INT32_C(0x1f642)},
     {.regex_group_depth = UINT32_C(1) << 24},
     {.regex_bracket_element_count = 1},
+    {.regex_source = {.control = true}},
   };
   ScannerState state = {0};
   char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE] = {0};
@@ -255,6 +256,46 @@ static void test_bracket_content_serialization_round_trip(void) {
   sed_scanner_deserialize(&destination, buffer, SCANNER_SERIALIZED_STATE_SIZE);
   assert(destination.regex_bracket_term_has_content);
   assert_same_state(&source, &destination);
+}
+
+static void test_delimiter_search_serialization_round_trip(void) {
+  for (
+    enum RegexSourceBracket bracket = REGEX_SOURCE_OUTSIDE;
+    bracket <= REGEX_SOURCE_AFTER_OPEN;
+    bracket++
+  ) {
+    for (
+      enum RegexBracketTermState term = REGEX_BRACKET_TERM_NONE;
+      term <= REGEX_BRACKET_TERM_EQUAL;
+      term++
+    ) {
+      for (unsigned flags = 0; flags < 8U; flags++) {
+        ScannerState source = make_regex_state();
+        source.regex_source = (RegexSource){
+          .bracket = bracket,
+          .term = term,
+          .term_closing = (flags & 1U) != 0,
+          .escaped = (flags & 2U) != 0,
+          .control = (flags & 4U) != 0,
+        };
+        ScannerState destination = {0};
+        char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE] = {0};
+        serialize_state(&source, buffer);
+
+        sed_scanner_deserialize(
+          &destination,
+          buffer,
+          SCANNER_SERIALIZED_STATE_SIZE
+        );
+        assert(destination.regex_source.bracket == bracket);
+        assert(destination.regex_source.term == term);
+        assert(destination.regex_source.term_closing == ((flags & 1U) != 0));
+        assert(destination.regex_source.escaped == ((flags & 2U) != 0));
+        assert(destination.regex_source.control == ((flags & 4U) != 0));
+        assert_same_state(&source, &destination);
+      }
+    }
+  }
 }
 
 static void test_disabled_and_all_valid_scans_preserve_state(void) {
@@ -678,13 +719,13 @@ static void test_regex_closers_at_source_boundaries(void) {
     TSSymbol expected;
   } cases[] = {
     {"", '/', true, REGEX_INCOMPLETE_INTERVAL},
-    {"", '}', true, REGEX_MISSING_INTERVAL_CLOSE},
+    {"", '}', true, REGEX_INCOMPLETE_INTERVAL},
     {"\n", '/', true, REGEX_MISSING_INTERVAL_CLOSE},
-    {"/", '/', true, REGEX_MISSING_INTERVAL_CLOSE},
+    {"}", '}', true, REGEX_MISSING_INTERVAL_CLOSE},
     {"", '/', false, REGEX_INCOMPLETE_GROUP},
-    {"", ')', false, REGEX_UNCLOSED_GROUP},
+    {"", ')', false, REGEX_INCOMPLETE_GROUP},
     {"\n", '/', false, REGEX_UNCLOSED_GROUP},
-    {"/", '/', false, REGEX_UNCLOSED_GROUP},
+    {")", ')', false, REGEX_UNCLOSED_GROUP},
   };
 
   for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
@@ -725,7 +766,7 @@ static void test_empty_group_only_requires_a_closer(void) {
   valid_symbols[REGEX_UNCLOSED_GROUP] = true;
 
   assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
-  assert(mock.lexer.result_symbol == REGEX_UNCLOSED_GROUP);
+  assert(mock.lexer.result_symbol == REGEX_INCOMPLETE_GROUP);
   assert(mock.mark == 0);
   assert(state.regex_group_depth == 0);
 }
@@ -775,7 +816,7 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
     {"\\", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
     {"\\", '/', true, REGEX_INCOMPLETE_INTERVAL_CLOSE, 1},
     {"\\", '}', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
-    {"\\", '}', true, REGEX_INVALID_INTERVAL_CLOSE, 1},
+    {"\\", '}', true, REGEX_INCOMPLETE_INTERVAL_CLOSE, 1},
     {"\\\n", '/', true, REGEX_INVALID_INTERVAL_CLOSE, 1},
     {"\\}", '/', true, REGEX_INTERVAL_CLOSE, 2},
     {"\\}", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
@@ -823,6 +864,7 @@ int main(void) {
   test_empty_serialization_resets_state();
   test_only_the_default_state_serializes_empty();
   test_bracket_content_serialization_round_trip();
+  test_delimiter_search_serialization_round_trip();
   test_disabled_and_all_valid_scans_preserve_state();
   test_encoding_issues_preserve_construct_state();
   test_opaque_literals_split_at_encoding_issues();
