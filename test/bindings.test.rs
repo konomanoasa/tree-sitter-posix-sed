@@ -2,7 +2,7 @@ use konomanoasa_tree_sitter_posix_sed as grammar;
 use tree_sitter::{Parser, Query, QueryCursor, StreamingIterator};
 
 #[test]
-fn parses_valid_source() {
+fn parses_source_and_exposes_node_types_and_highlights() {
   for (language, node_types, highlights, source) in [
     (
       grammar::LANGUAGE,

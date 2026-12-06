@@ -1,4 +1,5 @@
 import unittest
+from importlib.resources import files
 from types import CapsuleType
 
 import tree_sitter_posix_sed as grammar
@@ -36,6 +37,12 @@ class BindingsTest(unittest.TestCase):
                 self.assertEqual(
                     [node.text for node in captures["keyword"]], [b"p"]
                 )
+
+    def test_package_contains_python_type_files(self):
+        package = files(grammar)
+        for filename in ("binding.pyi", "py.typed"):
+            with self.subTest(filename=filename):
+                self.assertTrue(package.joinpath(filename).is_file())
 
 
 if __name__ == "__main__":

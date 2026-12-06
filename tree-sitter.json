@@ -7,18 +7,22 @@
       "scope": "source.posix_sed",
       "path": ".",
       "file-types": ["sed"],
-      "injection-regex": "^posix_sed$",
       "highlights": "queries/highlights.scm",
-      "external-files": ["common/scanner.h", "common/tokens.h"]
+      "external-files": [
+        "common/scanner.h",
+        "src/tokens.h"
+      ]
     },
     {
       "name": "posix_sed_ere",
       "title": "POSIX sed (ERE)",
       "scope": "source.posix_sed.ere",
       "path": "posix_sed_ere",
-      "injection-regex": "^posix_sed_ere$",
       "highlights": "posix_sed_ere/queries/highlights.scm",
-      "external-files": ["common/scanner.h", "common/tokens.h"]
+      "external-files": [
+        "common/scanner.h",
+        "posix_sed_ere/src/tokens.h"
+      ]
     }
   ],
   "metadata": {

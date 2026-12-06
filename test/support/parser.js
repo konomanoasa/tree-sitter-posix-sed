@@ -74,7 +74,7 @@ function formatEdit({ byte, deleteBytes, insert }) {
   return `${byte} ${deleteBytes} ${insert}`;
 }
 
-// The CLI exposes only the final CST, so edit histories replay short prefixes.
+// Replay edit prefixes because the CLI returns only the final CST.
 function parse(scope, source, edits = []) {
   const sourcePath = join(temporaryDirectory, `fixture-${fixtureNumber}.sed`);
   fixtureNumber += 1;

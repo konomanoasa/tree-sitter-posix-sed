@@ -4,7 +4,11 @@
 #ifndef SED_REGEX_EXTENDED
 #error "SED_REGEX_EXTENDED must be defined before including scanner.h"
 #endif
-#include "tokens.h"
+#if SED_REGEX_EXTENDED
+#include "../posix_sed_ere/src/tokens.h"
+#else
+#include "../src/tokens.h"
+#endif
 #include "tree_sitter/alloc.h"
 #include "tree_sitter/parser.h"
 
@@ -1191,7 +1195,6 @@ static inline bool scan_regex_bracket_opener(
 
   const enum RegexBracketTermState term_state =
     bracket_term_for_marker(lexer->lookahead);
-  // The grammar reads the marker of a term after this token.
   if (term_state != REGEX_BRACKET_TERM_NONE) {
     track_regex_source(&state->regex_source, lexer->lookahead);
   }
@@ -1253,7 +1256,6 @@ static inline bool emit_regex_bracket_term_close(
 ) {
   const TSSymbol closing =
     bracket_terms[state->regex_bracket_term_state].close_symbol;
-  // The grammar reads the `]` after this token.
   if (lexer->lookahead == ']') {
     track_regex_source(&state->regex_source, ']');
     finish_compound_bracket_element(state);
@@ -2170,8 +2172,6 @@ static inline bool scan_regex_outside_bracket(
   TSSymbol *
 );
 
-// Follows the delimiter search over the source characters of an RE token,
-// keeping its state at the token end.
 typedef struct {
   TSLexer lexer;
   TSLexer *source;
@@ -2201,7 +2201,6 @@ static inline bool source_eof(const TSLexer *lexer) {
   return input->source->eof(input->source);
 }
 
-// Present one decoded character without changing its source range.
 typedef struct {
   TSLexer lexer;
   TSLexer *source;
@@ -2286,9 +2285,6 @@ static inline bool emit_unpaired_regex_backslash(
   );
 }
 
-// Scans the RE element that an expanded backslash forms with its partner. A
-// residual backslash of a split escape forms a plain escape with a raw
-// character.
 static inline bool scan_expanded_backslash(
   TSLexer *lexer,
   ScannerState *state,
@@ -2856,7 +2852,6 @@ static inline bool scan_command_recovery(
     }
   }
 
-  // A label also ends before `#`.
   if (
     lexer->lookahead == '#' &&
     emit_marker(
@@ -2986,7 +2981,6 @@ static inline bool scan_command_token(
     return scan_argument_separator(lexer, valid_symbols, symbol);
   }
 
-  // Blanks after a label stay in its unit only before a separator.
   if (valid_symbols[LABEL_COMMAND_END]) {
     lexer->mark_end(lexer);
     advance_past_blanks(lexer);
@@ -3245,10 +3239,7 @@ sed_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
   ScannerState next = *(ScannerState *)payload;
   TSSymbol symbol;
 
-  // Every token ends at a mark, so the advance after the scan only extends the
-  // lookahead. Tree-sitter records only the first byte of the lookahead
-  // character as read; reading the rest of a multibyte character covers
-  // decisions on its validity or identity.
+  // Read past the final lookahead character so edits to any of its bytes invalidate the token.
   lexer->mark_end(lexer);
   const bool found =
     sed_scanner_scan_impl(&next, lexer, valid_symbols, &symbol);

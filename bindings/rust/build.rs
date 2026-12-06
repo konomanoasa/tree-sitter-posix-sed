@@ -22,9 +22,7 @@ fn main() {
   for (directory, _) in grammars {
     println!("cargo::rerun-if-changed={directory}");
   }
-  for header in ["common/scanner.h", "common/tokens.h"] {
-    println!("cargo::rerun-if-changed={header}");
-  }
+  println!("cargo::rerun-if-changed=common/scanner.h");
 
   for (directory, library) in grammars {
     let directory = Path::new(directory);

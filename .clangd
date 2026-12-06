@@ -7,7 +7,8 @@ CompileFlags:
 
 ---
 If:
-  PathMatch: .*\.(c|h)
+  PathMatch:
+    - .*\.(c|h)
 CompileFlags:
   Add:
     - -std=c17
@@ -15,7 +16,8 @@ CompileFlags:
 
 ---
 If:
-  PathMatch: .*\.h
+  PathMatch:
+    - .*\.h
 CompileFlags:
   Add:
     - -xc-header
@@ -23,8 +25,8 @@ CompileFlags:
 ---
 If:
   PathMatch:
-    - src/.*
     - posix_sed_ere/src/.*
+    - src/.*
 CompileFlags:
   Add:
     - -I.
@@ -41,7 +43,8 @@ CompileFlags:
 
 ---
 If:
-  PathMatch: bindings/node/.*\.cc
+  PathMatch:
+    - bindings/node/.*\.cc
 CompileFlags:
   CompilationDatabase: build/Release
   Add:

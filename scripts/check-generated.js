@@ -13,6 +13,7 @@ const generatedPaths = [
   "grammar.json",
   "node-types.json",
   "parser.c",
+  "tokens.h",
   join("tree_sitter", "alloc.h"),
   join("tree_sitter", "array.h"),
   join("tree_sitter", "parser.h"),
@@ -137,8 +138,8 @@ function checkParser(grammar, generatedRoot) {
   return metrics.LANGUAGE_VERSION;
 }
 
-function main(arguments_) {
-  if (arguments_.length !== 0) {
+function main(args) {
+  if (args.length !== 0) {
     throw new Error("Usage: node scripts/check-generated.js");
   }
 
@@ -150,9 +151,6 @@ function main(arguments_) {
 
     let failed = false;
     const stale = [];
-    const tokenHeader = join("common", "tokens.h");
-    if (different(join(generatedRoot, tokenHeader), join(root, tokenHeader)))
-      stale.push(tokenHeader);
     for (const grammar of grammars) {
       const generatedDirectory = join(generatedRoot, grammar.path, "src");
       const actualPaths = listFiles(generatedDirectory);

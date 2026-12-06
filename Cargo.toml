@@ -15,10 +15,12 @@ include = [
   "/common/**/*.h",
   "/posix_sed_ere/queries/*.scm",
   "/posix_sed_ere/src/*.c",
+  "/posix_sed_ere/src/*.h",
   "/posix_sed_ere/src/node-types.json",
   "/posix_sed_ere/src/tree_sitter/*.h",
   "/queries/*.scm",
   "/src/*.c",
+  "/src/*.h",
   "/src/node-types.json",
   "/src/tree_sitter/*.h",
   "/test/bindings.test.rs",
@@ -38,4 +40,4 @@ tree-sitter-language = "=0.1.9"
 tree-sitter = "=0.27.2"
 
 [build-dependencies]
-cc = "=1.11.3"
+cc = "=1.13.0"

@@ -5,6 +5,7 @@ description = "Tree-sitter grammars for POSIX sed."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+requires-python = ">=3.13"
 
 [project.urls]
 Repository = "https://github.com/konomanoasa/tree-sitter-posix-sed"
@@ -16,7 +17,7 @@ dev = [
     "setuptools==84.2.1",
     "tree-sitter==0.27.0",
     "twine==7.0.0",
-    "ty==0.0.111",
+    "ty==1.2.0",
 ]
 
 [build-system]
@@ -64,3 +65,21 @@ skip-magic-trailing-comma = true
 
 [tool.ruff.lint.isort]
 split-on-trailing-comma = false
+
+[tool.uv]
+cache-keys = [
+    { file = "LICENSE" },
+    { file = "README.md" },
+    { file = "bindings/python/*" },
+    { file = "common/*.h" },
+    { file = "posix_sed_ere/queries/*.scm" },
+    { file = "posix_sed_ere/src/*.c" },
+    { file = "posix_sed_ere/src/*.h" },
+    { file = "posix_sed_ere/src/tree_sitter/*.h" },
+    { file = "pyproject.toml" },
+    { file = "queries/*.scm" },
+    { file = "setup.py" },
+    { file = "src/*.c" },
+    { file = "src/*.h" },
+    { file = "src/tree_sitter/*.h" },
+]

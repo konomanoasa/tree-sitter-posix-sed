@@ -184,8 +184,8 @@
       "not": true
     }
   },
+  "language_retrieval_patterns": ["(posix_sed_ere)/queries/[^/]+[.]scm$"],
   "parser_aliases": {
     "posix-sed": "posix_sed"
-  },
-  "language_retrieval_patterns": ["(posix_sed_ere)/queries/[^/]+[.]scm$"]
+  }
 }

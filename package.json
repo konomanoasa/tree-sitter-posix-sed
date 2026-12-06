@@ -28,12 +28,14 @@
     "posix_sed_ere/grammar.js",
     "posix_sed_ere/queries/*.scm",
     "posix_sed_ere/src/*.c",
+    "posix_sed_ere/src/*.h",
     "posix_sed_ere/src/*.json",
     "posix_sed_ere/src/tree_sitter/*.h",
     "pyproject.toml",
     "queries/*.scm",
     "setup.py",
     "src/*.c",
+    "src/*.h",
     "src/*.json",
     "src/tree_sitter/*.h",
     "test/bindings.test.rs",
@@ -63,7 +65,7 @@
     "tree-sitter": "0.25.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "26.6.11",
     "node-gyp": "13.1.0",
     "tree-sitter-cli": "0.27.2",

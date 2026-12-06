@@ -23,9 +23,10 @@ setup(
             include_dirs=["src", "posix_sed_ere/src"],
             depends=[
                 "common/scanner.h",
-                "common/tokens.h",
+                "posix_sed_ere/src/tokens.h",
                 "posix_sed_ere/src/tree_sitter/alloc.h",
                 "posix_sed_ere/src/tree_sitter/parser.h",
+                "src/tokens.h",
                 "src/tree_sitter/alloc.h",
                 "src/tree_sitter/parser.h",
             ],

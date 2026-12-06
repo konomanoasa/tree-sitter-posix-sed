@@ -12,11 +12,12 @@ for (const { name, language, source } of cases) {
   test(`Node.js ${name} parses its syntax with the scanner and exposes node metadata and highlights`, () => {
     const parser = new Parser();
     parser.setLanguage(language);
-    const tree = parser.parse(source);
-    assert.equal(tree.rootNode.type, "script");
-    assert.equal(tree.rootNode.hasError, false);
-    assert.equal(tree.rootNode.text, source);
-    assert.equal(tree.rootNode.descendantsOfType("syntax_issue").length, 0);
+    assert.equal(parser.getLanguage(), language);
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.type, "script");
+    assert.equal(root.hasError, false);
+    assert.equal(root.text, source);
+    assert.equal(root.descendantsOfType("syntax_issue").length, 0);
     assert.ok(
       language.nodeTypeInfo.some(
         (node) => node.type === "script" && node.named,
@@ -25,7 +26,7 @@ for (const { name, language, source } of cases) {
     const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
     assert.deepEqual(
       query
-        .captures(tree.rootNode)
+        .captures(root)
         .filter(({ name }) => name === "keyword")
         .map(({ name, node }) => [name, node.text]),
       [["keyword", "p"]],
