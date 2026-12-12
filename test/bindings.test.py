@@ -13,13 +13,13 @@ class BindingsTest(unittest.TestCase):
             (
                 "posix_sed",
                 grammar.language_posix_sed(),
-                grammar.HIGHLIGHTS_QUERY,
+                grammar.HIGHLIGHTS_QUERY_POSIX_SED,
                 rb"/a\+/p",
             ),
             (
                 "posix_sed_ere",
                 grammar.language_posix_sed_ere(),
-                grammar.HIGHLIGHTS_QUERY_ERE,
+                grammar.HIGHLIGHTS_QUERY_POSIX_SED_ERE,
                 b"/a+/p",
             ),
         ]:

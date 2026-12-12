@@ -4,10 +4,10 @@
       "target_name": "tree_sitter_posix_sed_binding",
       "sources": [
         "bindings/node/binding.cc",
-        "src/parser.c",
-        "src/scanner.c",
         "posix_sed_ere/src/parser.c",
-        "posix_sed_ere/src/scanner.c"
+        "posix_sed_ere/src/scanner.c",
+        "src/parser.c",
+        "src/scanner.c"
       ],
       "include_dirs": ["src", "posix_sed_ere/src"],
       "dependencies": [

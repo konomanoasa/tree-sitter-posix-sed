@@ -24,7 +24,6 @@ setup(
             depends=[
                 "common/scanner.h",
                 "posix_sed_ere/src/tokens.h",
-                "posix_sed_ere/src/tree_sitter/alloc.h",
                 "posix_sed_ere/src/tree_sitter/parser.h",
                 "src/tokens.h",
                 "src/tree_sitter/alloc.h",

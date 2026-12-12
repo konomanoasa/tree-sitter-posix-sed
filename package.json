@@ -13,6 +13,7 @@
   },
   "files": [
     "Cargo.toml",
+    "PARSING_POLICY.md",
     "binding.gyp",
     "bindings/node/*.cc",
     "bindings/node/*.js",
@@ -22,8 +23,8 @@
     "bindings/python/*.pyi",
     "bindings/python/py.typed",
     "bindings/rust/*.rs",
-    "common/**/*.h",
-    "common/**/*.js",
+    "common/*.h",
+    "common/*.js",
     "grammar.js",
     "posix_sed_ere/grammar.js",
     "posix_sed_ere/queries/*.scm",
@@ -33,6 +34,7 @@
     "posix_sed_ere/src/tree_sitter/*.h",
     "pyproject.toml",
     "queries/*.scm",
+    "scripts/tree-sitter.js",
     "setup.py",
     "src/*.c",
     "src/*.h",
@@ -65,9 +67,9 @@
     "tree-sitter": "0.25.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/node": "26.6.11",
-    "node-gyp": "13.1.0",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "node-gyp": "13.2.0",
     "tree-sitter-cli": "0.27.2",
     "typescript": "7.0.2"
   },

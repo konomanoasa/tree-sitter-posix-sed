@@ -14,9 +14,12 @@ POSIX.1-2024 sed.
 npm install @konomanoasa/tree-sitter-posix-sed
 ```
 
-## Parsing Option
+## Grammars
 
-For POSIX ERE parsing, use `posix_sed_ere`.
+| Grammar ID      | Dialect   |
+| --------------- | --------- |
+| `posix_sed`     | POSIX BRE |
+| `posix_sed_ere` | POSIX ERE |
 
 ## Parsing Policy
 

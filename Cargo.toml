@@ -10,9 +10,10 @@ build = "bindings/rust/build.rs"
 links = "tree-sitter-posix-sed"
 include = [
   "/LICENSE",
+  "/PARSING_POLICY.md",
   "/README.md",
   "/bindings/rust/*.rs",
-  "/common/**/*.h",
+  "/common/*.h",
   "/posix_sed_ere/queries/*.scm",
   "/posix_sed_ere/src/*.c",
   "/posix_sed_ere/src/*.h",
@@ -40,4 +41,4 @@ tree-sitter-language = "=0.1.9"
 tree-sitter = "=0.27.2"
 
 [build-dependencies]
-cc = "=1.13.0"
+cc = "=1.14.0"

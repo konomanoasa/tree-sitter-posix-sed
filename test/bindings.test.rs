@@ -5,15 +5,15 @@ use tree_sitter::{Parser, Query, QueryCursor, StreamingIterator};
 fn parses_source_and_exposes_node_types_and_highlights() {
   for (language, node_types, highlights, source) in [
     (
-      grammar::LANGUAGE,
-      grammar::NODE_TYPES,
-      grammar::HIGHLIGHTS_QUERY,
+      grammar::LANGUAGE_POSIX_SED,
+      grammar::NODE_TYPES_POSIX_SED,
+      grammar::HIGHLIGHTS_QUERY_POSIX_SED,
       r"/a\+/p",
     ),
     (
-      grammar::LANGUAGE_ERE,
-      grammar::NODE_TYPES_ERE,
-      grammar::HIGHLIGHTS_QUERY_ERE,
+      grammar::LANGUAGE_POSIX_SED_ERE,
+      grammar::NODE_TYPES_POSIX_SED_ERE,
+      grammar::HIGHLIGHTS_QUERY_POSIX_SED_ERE,
       "/a+/p",
     ),
   ] {

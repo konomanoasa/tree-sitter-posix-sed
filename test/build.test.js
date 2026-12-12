@@ -43,6 +43,13 @@ test("npm metadata matches the grammar and license", {
       `${pkg.license} License`,
     ),
   );
+  assert.deepEqual(
+    grammars.map((grammar) => [grammar.name, grammar["file-types"]]),
+    [
+      ["posix_sed", ["sed"]],
+      ["posix_sed_ere", ["sed"]],
+    ],
+  );
 });
 
 test("generation reports stale and missing files without rewriting them", {
