@@ -116,7 +116,7 @@ A bracket element and closing delimiter are direct leaves (BRE)
 0:1 - 0:4                 bre_branch
 0:1 - 0:4                   bre_expression
 0:1 - 0:4                     simple_bre
-0:1 - 0:4                       nondupl_bre
+0:1 - 0:4                       operand: nondupl_bre
 0:1 - 0:4                         one_char_or_coll_elem_bre
 0:1 - 0:4                           bracket_expression
 0:1 - 0:2                             "["
@@ -154,7 +154,7 @@ A bracket element and closing delimiter are direct leaves (ERE)
 0:1 - 0:4               expression: extended_reg_exp
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
-0:1 - 0:4                     one_char_or_coll_elem_ere
+0:1 - 0:4                     operand: one_char_or_coll_elem_ere
 0:1 - 0:4                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:3                         matching_list
@@ -192,7 +192,7 @@ Bracket terms directly own their one-byte delimiter leaves (BRE)
 0:1  - 0:22                 bre_branch
 0:1  - 0:22                   bre_expression
 0:1  - 0:22                     simple_bre
-0:1  - 0:22                       nondupl_bre
+0:1  - 0:22                       operand: nondupl_bre
 0:1  - 0:22                         one_char_or_coll_elem_bre
 0:1  - 0:22                           bracket_expression
 0:1  - 0:2                              "["
@@ -251,7 +251,7 @@ Bracket terms directly own their one-byte delimiter leaves (ERE)
 0:1  - 0:22               expression: extended_reg_exp
 0:1  - 0:22                 ere_branch
 0:1  - 0:22                   ere_expression
-0:1  - 0:22                     one_char_or_coll_elem_ere
+0:1  - 0:22                     operand: one_char_or_coll_elem_ere
 0:1  - 0:22                       bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:21                         matching_list
@@ -310,7 +310,7 @@ s/[.a.]/x/
 0:2  - 0:7                bre_branch
 0:2  - 0:7                  bre_expression
 0:2  - 0:7                    simple_bre
-0:2  - 0:7                      nondupl_bre
+0:2  - 0:7                      operand: nondupl_bre
 0:2  - 0:7                        one_char_or_coll_elem_bre
 0:2  - 0:7                          bracket_expression
 0:2  - 0:3                            "["
@@ -356,7 +356,7 @@ s/[.a.]/x/
 0:2  - 0:7              expression: extended_reg_exp
 0:2  - 0:7                ere_branch
 0:2  - 0:7                  ere_expression
-0:2  - 0:7                    one_char_or_coll_elem_ere
+0:2  - 0:7                    operand: one_char_or_coll_elem_ere
 0:2  - 0:7                      bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:6                        matching_list
@@ -485,7 +485,7 @@ An unfinished bracket expression retains its element (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         one_char_or_coll_elem_bre
 0:1 - 0:3                           bracket_expression
 0:1 - 0:2                             "["
@@ -524,7 +524,7 @@ An unfinished bracket expression retains its element (ERE)
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:3                 ere_branch
 0:1 - 0:3                   ere_expression
-0:1 - 0:3                     one_char_or_coll_elem_ere
+0:1 - 0:3                     operand: one_char_or_coll_elem_ere
 0:1 - 0:3                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:3                         matching_list
@@ -565,7 +565,7 @@ p
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         one_char_or_coll_elem_bre
 0:1 - 0:3                           bracket_expression
 0:1 - 0:2                             "["
@@ -614,7 +614,7 @@ p
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:3                 ere_branch
 0:1 - 0:3                   ere_expression
-0:1 - 0:3                     one_char_or_coll_elem_ere
+0:1 - 0:3                     operand: one_char_or_coll_elem_ere
 0:1 - 0:3                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:3                         matching_list
@@ -661,7 +661,7 @@ An empty unfinished bracket has no invented list (BRE)
 0:1 - 0:2                 bre_branch
 0:1 - 0:2                   bre_expression
 0:1 - 0:2                     simple_bre
-0:1 - 0:2                       nondupl_bre
+0:1 - 0:2                       operand: nondupl_bre
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           bracket_expression
 0:1 - 0:2                             "["
@@ -696,7 +696,7 @@ An empty unfinished bracket has no invented list (ERE)
 0:1 - 0:2               expression: extended_reg_exp
 0:1 - 0:2                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:2                         issue: syntax_issue
@@ -1000,7 +1000,7 @@ An unfinished collating_symbol has no synthesized closing leaves (BRE)
 0:1 - 0:5                 bre_branch
 0:1 - 0:5                   bre_expression
 0:1 - 0:5                     simple_bre
-0:1 - 0:5                       nondupl_bre
+0:1 - 0:5                       operand: nondupl_bre
 0:1 - 0:5                         one_char_or_coll_elem_bre
 0:1 - 0:5                           bracket_expression
 0:1 - 0:2                             "["
@@ -1045,7 +1045,7 @@ An unfinished collating_symbol has no synthesized closing leaves (ERE)
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
-0:1 - 0:5                     one_char_or_coll_elem_ere
+0:1 - 0:5                     operand: one_char_or_coll_elem_ere
 0:1 - 0:5                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:5                         matching_list
@@ -1305,7 +1305,7 @@ An unfinished equivalence_class has no synthesized closing leaves (BRE)
 0:1 - 0:5                 bre_branch
 0:1 - 0:5                   bre_expression
 0:1 - 0:5                     simple_bre
-0:1 - 0:5                       nondupl_bre
+0:1 - 0:5                       operand: nondupl_bre
 0:1 - 0:5                         one_char_or_coll_elem_bre
 0:1 - 0:5                           bracket_expression
 0:1 - 0:2                             "["
@@ -1349,7 +1349,7 @@ An unfinished equivalence_class has no synthesized closing leaves (ERE)
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
-0:1 - 0:5                     one_char_or_coll_elem_ere
+0:1 - 0:5                     operand: one_char_or_coll_elem_ere
 0:1 - 0:5                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:5                         matching_list
@@ -1394,7 +1394,7 @@ Invalid equivalence class elements retain their meta-character leaf (BRE)
 0:1  - 0:15                 bre_branch
 0:1  - 0:8                    bre_expression
 0:1  - 0:8                      simple_bre
-0:1  - 0:8                        nondupl_bre
+0:1  - 0:8                        operand: nondupl_bre
 0:1  - 0:8                          one_char_or_coll_elem_bre
 0:1  - 0:8                            bracket_expression
 0:1  - 0:2                              "["
@@ -1415,7 +1415,7 @@ Invalid equivalence class elements retain their meta-character leaf (BRE)
 0:7  - 0:8                              "]"
 0:8  - 0:15                   bre_expression
 0:8  - 0:15                     simple_bre
-0:8  - 0:15                       nondupl_bre
+0:8  - 0:15                       operand: nondupl_bre
 0:8  - 0:15                         one_char_or_coll_elem_bre
 0:8  - 0:15                           bracket_expression
 0:8  - 0:9                              "["
@@ -1460,7 +1460,7 @@ Invalid equivalence class elements retain their meta-character leaf (ERE)
 0:1  - 0:15               expression: extended_reg_exp
 0:1  - 0:15                 ere_branch
 0:1  - 0:8                    ere_expression
-0:1  - 0:8                      one_char_or_coll_elem_ere
+0:1  - 0:8                      operand: one_char_or_coll_elem_ere
 0:1  - 0:8                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:7                          matching_list
@@ -1479,7 +1479,7 @@ Invalid equivalence class elements retain their meta-character leaf (ERE)
 0:6  - 0:7                                      "]"
 0:7  - 0:8                          "]"
 0:8  - 0:15                   ere_expression
-0:8  - 0:15                     one_char_or_coll_elem_ere
+0:8  - 0:15                     operand: one_char_or_coll_elem_ere
 0:8  - 0:15                       bracket_expression
 0:8  - 0:9                          "["
 0:9  - 0:14                         matching_list
@@ -1524,7 +1524,7 @@ s/[[=a=]-z]/x/
 0:2  - 0:11               bre_branch
 0:2  - 0:11                 bre_expression
 0:2  - 0:11                   simple_bre
-0:2  - 0:11                     nondupl_bre
+0:2  - 0:11                     operand: nondupl_bre
 0:2  - 0:11                       one_char_or_coll_elem_bre
 0:2  - 0:11                         bracket_expression
 0:2  - 0:3                            "["
@@ -1544,7 +1544,7 @@ s/[[=a=]-z]/x/
 0:6  - 0:7                                                "="
 0:7  - 0:8                                                "]"
 0:8  - 0:9                                        "-"
-0:9  - 0:10                                     end_range
+0:9  - 0:10                                     end: end_range
 0:9  - 0:10                                       collating_element_single `z`
 0:10 - 0:11                           "]"
 0:11 - 0:12             middle: delimiter `/`
@@ -1573,7 +1573,7 @@ s/[[=a=]-z]/x/
 0:2  - 0:11             expression: extended_reg_exp
 0:2  - 0:11               ere_branch
 0:2  - 0:11                 ere_expression
-0:2  - 0:11                   one_char_or_coll_elem_ere
+0:2  - 0:11                   operand: one_char_or_coll_elem_ere
 0:2  - 0:11                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:10                       matching_list
@@ -1592,7 +1592,7 @@ s/[[=a=]-z]/x/
 0:6  - 0:7                                            "="
 0:7  - 0:8                                            "]"
 0:8  - 0:9                                    "-"
-0:9  - 0:10                                 end_range
+0:9  - 0:10                                 end: end_range
 0:9  - 0:10                                   collating_element_single `z`
 0:10 - 0:11                       "]"
 0:11 - 0:12             middle: delimiter `/`
@@ -1622,7 +1622,7 @@ s/[a-[=b=]]/x/
 0:2  - 0:11               bre_branch
 0:2  - 0:11                 bre_expression
 0:2  - 0:11                   simple_bre
-0:2  - 0:11                     nondupl_bre
+0:2  - 0:11                     operand: nondupl_bre
 0:2  - 0:11                       one_char_or_coll_elem_bre
 0:2  - 0:11                         bracket_expression
 0:2  - 0:3                            "["
@@ -1632,10 +1632,10 @@ s/[a-[=b=]]/x/
 0:3  - 0:10                                 expression_term
 0:3  - 0:10                                   range_expression
 0:3  - 0:5                                      start_range
-0:3  - 0:4                                        end_range
+0:3  - 0:4                                        start: end_range
 0:3  - 0:4                                          collating_element_single `a`
 0:4  - 0:5                                        "-"
-0:5  - 0:10                                     end_range
+0:5  - 0:10                                     end: end_range
 0:5  - 0:10                                       issue: syntax_issue
 0:5  - 0:10                                         unspecified_syntax
 0:5  - 0:10                                           equivalence_class_range_end
@@ -1672,7 +1672,7 @@ s/[a-[=b=]]/x/
 0:2  - 0:11             expression: extended_reg_exp
 0:2  - 0:11               ere_branch
 0:2  - 0:11                 ere_expression
-0:2  - 0:11                   one_char_or_coll_elem_ere
+0:2  - 0:11                   operand: one_char_or_coll_elem_ere
 0:2  - 0:11                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:10                       matching_list
@@ -1681,10 +1681,10 @@ s/[a-[=b=]]/x/
 0:3  - 0:10                             expression_term
 0:3  - 0:10                               range_expression
 0:3  - 0:5                                  start_range
-0:3  - 0:4                                    end_range
+0:3  - 0:4                                    start: end_range
 0:3  - 0:4                                      collating_element_single `a`
 0:4  - 0:5                                    "-"
-0:5  - 0:10                                 end_range
+0:5  - 0:10                                 end: end_range
 0:5  - 0:10                                   issue: syntax_issue
 0:5  - 0:10                                     unspecified_syntax
 0:5  - 0:10                                       equivalence_class_range_end
@@ -1722,7 +1722,7 @@ A bracket element after a complete character class is independent (BRE)
 0:1  - 0:13                 bre_branch
 0:1  - 0:13                   bre_expression
 0:1  - 0:13                     simple_bre
-0:1  - 0:13                       nondupl_bre
+0:1  - 0:13                       operand: nondupl_bre
 0:1  - 0:13                         one_char_or_coll_elem_bre
 0:1  - 0:13                           bracket_expression
 0:1  - 0:2                              "["
@@ -1768,7 +1768,7 @@ A bracket element after a complete character class is independent (ERE)
 0:1  - 0:13               expression: extended_reg_exp
 0:1  - 0:13                 ere_branch
 0:1  - 0:13                   ere_expression
-0:1  - 0:13                     one_char_or_coll_elem_ere
+0:1  - 0:13                     operand: one_char_or_coll_elem_ere
 0:1  - 0:13                       bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:12                         matching_list
@@ -1924,7 +1924,7 @@ s/[[:alpha:]-z]/x/
 0:2  - 0:15               bre_branch
 0:2  - 0:15                 bre_expression
 0:2  - 0:15                   simple_bre
-0:2  - 0:15                     nondupl_bre
+0:2  - 0:15                     operand: nondupl_bre
 0:2  - 0:15                       one_char_or_coll_elem_bre
 0:2  - 0:15                         bracket_expression
 0:2  - 0:3                            "["
@@ -1944,7 +1944,7 @@ s/[[:alpha:]-z]/x/
 0:10 - 0:11                                               ":"
 0:11 - 0:12                                               "]"
 0:12 - 0:13                                       "-"
-0:13 - 0:14                                     end_range
+0:13 - 0:14                                     end: end_range
 0:13 - 0:14                                       collating_element_single `z`
 0:14 - 0:15                           "]"
 0:15 - 0:16             middle: delimiter `/`
@@ -1973,7 +1973,7 @@ s/[[:alpha:]-z]/x/
 0:2  - 0:15             expression: extended_reg_exp
 0:2  - 0:15               ere_branch
 0:2  - 0:15                 ere_expression
-0:2  - 0:15                   one_char_or_coll_elem_ere
+0:2  - 0:15                   operand: one_char_or_coll_elem_ere
 0:2  - 0:15                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:14                       matching_list
@@ -1992,7 +1992,7 @@ s/[[:alpha:]-z]/x/
 0:10 - 0:11                                           ":"
 0:11 - 0:12                                           "]"
 0:12 - 0:13                                   "-"
-0:13 - 0:14                                 end_range
+0:13 - 0:14                                 end: end_range
 0:13 - 0:14                                   collating_element_single `z`
 0:14 - 0:15                       "]"
 0:15 - 0:16             middle: delimiter `/`
@@ -2022,7 +2022,7 @@ s/[a-[:alpha:]]/x/
 0:2  - 0:15               bre_branch
 0:2  - 0:15                 bre_expression
 0:2  - 0:15                   simple_bre
-0:2  - 0:15                     nondupl_bre
+0:2  - 0:15                     operand: nondupl_bre
 0:2  - 0:15                       one_char_or_coll_elem_bre
 0:2  - 0:15                         bracket_expression
 0:2  - 0:3                            "["
@@ -2032,10 +2032,10 @@ s/[a-[:alpha:]]/x/
 0:3  - 0:14                                 expression_term
 0:3  - 0:14                                   range_expression
 0:3  - 0:5                                      start_range
-0:3  - 0:4                                        end_range
+0:3  - 0:4                                        start: end_range
 0:3  - 0:4                                          collating_element_single `a`
 0:4  - 0:5                                        "-"
-0:5  - 0:14                                     end_range
+0:5  - 0:14                                     end: end_range
 0:5  - 0:14                                       issue: syntax_issue
 0:5  - 0:14                                         undefined_syntax
 0:5  - 0:14                                           character_class_range_end
@@ -2072,7 +2072,7 @@ s/[a-[:alpha:]]/x/
 0:2  - 0:15             expression: extended_reg_exp
 0:2  - 0:15               ere_branch
 0:2  - 0:15                 ere_expression
-0:2  - 0:15                   one_char_or_coll_elem_ere
+0:2  - 0:15                   operand: one_char_or_coll_elem_ere
 0:2  - 0:15                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:14                       matching_list
@@ -2081,10 +2081,10 @@ s/[a-[:alpha:]]/x/
 0:3  - 0:14                             expression_term
 0:3  - 0:14                               range_expression
 0:3  - 0:5                                  start_range
-0:3  - 0:4                                    end_range
+0:3  - 0:4                                    start: end_range
 0:3  - 0:4                                      collating_element_single `a`
 0:4  - 0:5                                    "-"
-0:5  - 0:14                                 end_range
+0:5  - 0:14                                 end: end_range
 0:5  - 0:14                                   issue: syntax_issue
 0:5  - 0:14                                     undefined_syntax
 0:5  - 0:14                                       character_class_range_end
@@ -2216,6 +2216,101 @@ Recovers malformed terms and non-portable ranges
     (command_separator)))
 
 ==================
+Three hyphens form a range independent of both neighbors (BRE)
+:language(posix_sed)
+:cst
+==================
+/[a---c]/p
+
+---
+
+0:0  - 1:0    script
+0:0  - 1:0      command_list
+0:0  - 0:10       editing_command
+0:0  - 0:9          addresses: address_clause
+0:0  - 0:9            first: address
+0:0  - 0:9              context_address
+0:0  - 0:1                opening: delimiter `/`
+0:1  - 0:8                expression: basic_reg_exp
+0:1  - 0:8                  bre_branch
+0:1  - 0:8                    bre_expression
+0:1  - 0:8                      simple_bre
+0:1  - 0:8                        operand: nondupl_bre
+0:1  - 0:8                          one_char_or_coll_elem_bre
+0:1  - 0:8                            bracket_expression
+0:1  - 0:2                              "["
+0:2  - 0:7                              matching_list
+0:2  - 0:7                                bracket_list
+0:2  - 0:7                                  follow_list
+0:2  - 0:3                                    expression_term
+0:2  - 0:3                                      single_expression
+0:2  - 0:3                                        end_range
+0:2  - 0:3                                          collating_element_single `a`
+0:3  - 0:6                                    expression_term
+0:3  - 0:6                                      range_expression
+0:3  - 0:5                                        start_range
+0:3  - 0:4                                          start: end_range
+0:3  - 0:4                                            collating_element_single `-`
+0:4  - 0:5                                          "-"
+0:5  - 0:6                                        "-"
+0:6  - 0:7                                    expression_term
+0:6  - 0:7                                      single_expression
+0:6  - 0:7                                        end_range
+0:6  - 0:7                                          collating_element_single `c`
+0:7  - 0:8                              "]"
+0:8  - 0:9                closing: delimiter `/`
+0:9  - 0:10         function: function
+0:9  - 0:10           print_function
+0:9  - 0:10             verb: function_verb `p`
+0:10 - 1:0        command_separator
+0:10 - 0:11         `\n`
+
+==================
+A fourth hyphen continues the range to the following endpoint (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+/[----c]/p
+
+---
+
+0:0  - 1:0    script
+0:0  - 1:0      command_list
+0:0  - 0:10       editing_command
+0:0  - 0:9          addresses: address_clause
+0:0  - 0:9            first: address
+0:0  - 0:9              context_address
+0:0  - 0:1                opening: delimiter `/`
+0:1  - 0:8                expression: extended_reg_exp
+0:1  - 0:8                  ere_branch
+0:1  - 0:8                    ere_expression
+0:1  - 0:8                      operand: one_char_or_coll_elem_ere
+0:1  - 0:8                        bracket_expression
+0:1  - 0:2                          "["
+0:2  - 0:7                          matching_list
+0:2  - 0:7                            bracket_list
+0:2  - 0:7                              follow_list
+0:2  - 0:7                                expression_term
+0:2  - 0:7                                  range_expression
+0:2  - 0:4                                    start_range
+0:2  - 0:3                                      start: end_range
+0:2  - 0:3                                        collating_element_single `-`
+0:3  - 0:4                                      "-"
+0:4  - 0:6                                    start_range
+0:4  - 0:5                                      start: end_range
+0:4  - 0:5                                        collating_element_single `-`
+0:5  - 0:6                                      "-"
+0:6  - 0:7                                    end: end_range
+0:6  - 0:7                                      collating_element_single `c`
+0:7  - 0:8                          "]"
+0:8  - 0:9                closing: delimiter `/`
+0:9  - 0:10         function: function
+0:9  - 0:10           print_function
+0:9  - 0:10             verb: function_verb `p`
+0:10 - 1:0        command_separator
+0:10 - 0:11         `\n`
+
+==================
 A shared range endpoint retains its hyphen source leaf (BRE)
 :language(posix_sed)
 :cst
@@ -2235,7 +2330,7 @@ A shared range endpoint retains its hyphen source leaf (BRE)
 0:1  - 0:8                  bre_branch
 0:1  - 0:8                    bre_expression
 0:1  - 0:8                      simple_bre
-0:1  - 0:8                        nondupl_bre
+0:1  - 0:8                        operand: nondupl_bre
 0:1  - 0:8                          one_char_or_coll_elem_bre
 0:1  - 0:8                            bracket_expression
 0:1  - 0:2                              "["
@@ -2245,10 +2340,10 @@ A shared range endpoint retains its hyphen source leaf (BRE)
 0:2  - 0:5                                    expression_term
 0:2  - 0:5                                      range_expression
 0:2  - 0:4                                        start_range
-0:2  - 0:3                                          end_range
+0:2  - 0:3                                          start: end_range
 0:2  - 0:3                                            collating_element_single `a`
 0:3  - 0:4                                          "-"
-0:4  - 0:5                                        end_range
+0:4  - 0:5                                        end: end_range
 0:4  - 0:5                                          collating_element_single `b`
 0:5  - 0:6                                    expression_term
 0:5  - 0:6                                      issue: syntax_issue
@@ -2286,7 +2381,7 @@ A shared range endpoint retains its hyphen source leaf (ERE)
 0:1  - 0:8                expression: extended_reg_exp
 0:1  - 0:8                  ere_branch
 0:1  - 0:8                    ere_expression
-0:1  - 0:8                      one_char_or_coll_elem_ere
+0:1  - 0:8                      operand: one_char_or_coll_elem_ere
 0:1  - 0:8                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:7                          matching_list
@@ -2295,10 +2390,10 @@ A shared range endpoint retains its hyphen source leaf (ERE)
 0:2  - 0:5                                expression_term
 0:2  - 0:5                                  range_expression
 0:2  - 0:4                                    start_range
-0:2  - 0:3                                      end_range
+0:2  - 0:3                                      start: end_range
 0:2  - 0:3                                        collating_element_single `a`
 0:3  - 0:4                                      "-"
-0:4  - 0:5                                    end_range
+0:4  - 0:5                                    end: end_range
 0:4  - 0:5                                      collating_element_single `b`
 0:5  - 0:6                                expression_term
 0:5  - 0:6                                  issue: syntax_issue
@@ -2337,7 +2432,7 @@ s/[.[=a=]-z.]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2361,7 +2456,7 @@ s/[.[=a=]-z.]/x/
 0:7  - 0:8                                                "="
 0:8  - 0:9                                                "]"
 0:9  - 0:10                                       "-"
-0:10 - 0:11                                     end_range
+0:10 - 0:11                                     end: end_range
 0:10 - 0:11                                       collating_element_single `z`
 0:11 - 0:12                                 expression_term
 0:11 - 0:12                                   single_expression
@@ -2394,7 +2489,7 @@ s/[.[=a=]-z.]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2417,7 +2512,7 @@ s/[.[=a=]-z.]/x/
 0:7  - 0:8                                            "="
 0:8  - 0:9                                            "]"
 0:9  - 0:10                                   "-"
-0:10 - 0:11                                 end_range
+0:10 - 0:11                                 end: end_range
 0:10 - 0:11                                   collating_element_single `z`
 0:11 - 0:12                             expression_term
 0:11 - 0:12                               single_expression
@@ -2450,7 +2545,7 @@ An unfinished negated bracket retains its list negation (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         one_char_or_coll_elem_bre
 0:1 - 0:3                           bracket_expression
 0:1 - 0:2                             "["
@@ -2487,7 +2582,7 @@ An unfinished negated bracket retains its list negation (ERE)
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:3                 ere_branch
 0:1 - 0:3                   ere_expression
-0:1 - 0:3                     one_char_or_coll_elem_ere
+0:1 - 0:3                     operand: one_char_or_coll_elem_ere
 0:1 - 0:3                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:3                         nonmatching_list
@@ -2525,7 +2620,7 @@ s/[[:alnum:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2567,7 +2662,7 @@ s/[[:alnum:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2609,7 +2704,7 @@ s/[[:alpha:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2651,7 +2746,7 @@ s/[[:alpha:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2693,7 +2788,7 @@ s/[[:blank:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2735,7 +2830,7 @@ s/[[:blank:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2777,7 +2872,7 @@ s/[[:cntrl:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2819,7 +2914,7 @@ s/[[:cntrl:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2861,7 +2956,7 @@ s/[[:digit:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2903,7 +2998,7 @@ s/[[:digit:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -2945,7 +3040,7 @@ s/[[:graph:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -2987,7 +3082,7 @@ s/[[:graph:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3029,7 +3124,7 @@ s/[[:lower:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -3071,7 +3166,7 @@ s/[[:lower:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3113,7 +3208,7 @@ s/[[:print:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -3155,7 +3250,7 @@ s/[[:print:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3197,7 +3292,7 @@ s/[[:punct:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -3239,7 +3334,7 @@ s/[[:punct:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3281,7 +3376,7 @@ s/[[:space:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -3323,7 +3418,7 @@ s/[[:space:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3365,7 +3460,7 @@ s/[[:upper:]]/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:13                     nondupl_bre
+0:2  - 0:13                     operand: nondupl_bre
 0:2  - 0:13                       one_char_or_coll_elem_bre
 0:2  - 0:13                         bracket_expression
 0:2  - 0:3                            "["
@@ -3407,7 +3502,7 @@ s/[[:upper:]]/x/
 0:2  - 0:13             expression: extended_reg_exp
 0:2  - 0:13               ere_branch
 0:2  - 0:13                 ere_expression
-0:2  - 0:13                   one_char_or_coll_elem_ere
+0:2  - 0:13                   operand: one_char_or_coll_elem_ere
 0:2  - 0:13                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -3449,7 +3544,7 @@ s/[[:xdigit:]]/x/
 0:2  - 0:14               bre_branch
 0:2  - 0:14                 bre_expression
 0:2  - 0:14                   simple_bre
-0:2  - 0:14                     nondupl_bre
+0:2  - 0:14                     operand: nondupl_bre
 0:2  - 0:14                       one_char_or_coll_elem_bre
 0:2  - 0:14                         bracket_expression
 0:2  - 0:3                            "["
@@ -3491,7 +3586,7 @@ s/[[:xdigit:]]/x/
 0:2  - 0:14             expression: extended_reg_exp
 0:2  - 0:14               ere_branch
 0:2  - 0:14                 ere_expression
-0:2  - 0:14                   one_char_or_coll_elem_ere
+0:2  - 0:14                   operand: one_char_or_coll_elem_ere
 0:2  - 0:14                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:13                       matching_list
@@ -3533,7 +3628,7 @@ s/[[:A1:]]/x/
 0:2  - 0:10               bre_branch
 0:2  - 0:10                 bre_expression
 0:2  - 0:10                   simple_bre
-0:2  - 0:10                     nondupl_bre
+0:2  - 0:10                     operand: nondupl_bre
 0:2  - 0:10                       one_char_or_coll_elem_bre
 0:2  - 0:10                         bracket_expression
 0:2  - 0:3                            "["
@@ -3575,7 +3670,7 @@ s/[[:A1:]]/x/
 0:2  - 0:10             expression: extended_reg_exp
 0:2  - 0:10               ere_branch
 0:2  - 0:10                 ere_expression
-0:2  - 0:10                   one_char_or_coll_elem_ere
+0:2  - 0:10                   operand: one_char_or_coll_elem_ere
 0:2  - 0:10                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:9                        matching_list
@@ -3617,7 +3712,7 @@ s/[[:Custom9:]]/x/
 0:2  - 0:15               bre_branch
 0:2  - 0:15                 bre_expression
 0:2  - 0:15                   simple_bre
-0:2  - 0:15                     nondupl_bre
+0:2  - 0:15                     operand: nondupl_bre
 0:2  - 0:15                       one_char_or_coll_elem_bre
 0:2  - 0:15                         bracket_expression
 0:2  - 0:3                            "["
@@ -3659,7 +3754,7 @@ s/[[:Custom9:]]/x/
 0:2  - 0:15             expression: extended_reg_exp
 0:2  - 0:15               ere_branch
 0:2  - 0:15                 ere_expression
-0:2  - 0:15                   one_char_or_coll_elem_ere
+0:2  - 0:15                   operand: one_char_or_coll_elem_ere
 0:2  - 0:15                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:14                       matching_list
@@ -3701,7 +3796,7 @@ A complete class name retains its delimiter structure (BRE)
 0:1  - 0:12                 bre_branch
 0:1  - 0:12                   bre_expression
 0:1  - 0:12                     simple_bre
-0:1  - 0:12                       nondupl_bre
+0:1  - 0:12                       operand: nondupl_bre
 0:1  - 0:12                         one_char_or_coll_elem_bre
 0:1  - 0:12                           bracket_expression
 0:1  - 0:2                              "["
@@ -3743,7 +3838,7 @@ A complete class name retains its delimiter structure (ERE)
 0:1  - 0:12               expression: extended_reg_exp
 0:1  - 0:12                 ere_branch
 0:1  - 0:12                   ere_expression
-0:1  - 0:12                     one_char_or_coll_elem_ere
+0:1  - 0:12                     operand: one_char_or_coll_elem_ere
 0:1  - 0:12                       bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:11                         matching_list
@@ -3784,7 +3879,7 @@ An unfinished character_class has no synthesized closing leaves (BRE)
 0:1 - 0:9                 bre_branch
 0:1 - 0:9                   bre_expression
 0:1 - 0:9                     simple_bre
-0:1 - 0:9                       nondupl_bre
+0:1 - 0:9                       operand: nondupl_bre
 0:1 - 0:9                         one_char_or_coll_elem_bre
 0:1 - 0:9                           bracket_expression
 0:1 - 0:2                             "["
@@ -3828,7 +3923,7 @@ An unfinished character_class has no synthesized closing leaves (ERE)
 0:1 - 0:9               expression: extended_reg_exp
 0:1 - 0:9                 ere_branch
 0:1 - 0:9                   ere_expression
-0:1 - 0:9                     one_char_or_coll_elem_ere
+0:1 - 0:9                     operand: one_char_or_coll_elem_ere
 0:1 - 0:9                       bracket_expression
 0:1 - 0:2                         "["
 0:2 - 0:9                         matching_list
@@ -3873,7 +3968,7 @@ Empty compound terms retain all their delimiter leaves (BRE)
 0:1  - 0:19                 bre_branch
 0:1  - 0:7                    bre_expression
 0:1  - 0:7                      simple_bre
-0:1  - 0:7                        nondupl_bre
+0:1  - 0:7                        operand: nondupl_bre
 0:1  - 0:7                          one_char_or_coll_elem_bre
 0:1  - 0:7                            bracket_expression
 0:1  - 0:2                              "["
@@ -3893,7 +3988,7 @@ Empty compound terms retain all their delimiter leaves (BRE)
 0:6  - 0:7                              "]"
 0:7  - 0:13                   bre_expression
 0:7  - 0:13                     simple_bre
-0:7  - 0:13                       nondupl_bre
+0:7  - 0:13                       operand: nondupl_bre
 0:7  - 0:13                         one_char_or_coll_elem_bre
 0:7  - 0:13                           bracket_expression
 0:7  - 0:8                              "["
@@ -3914,7 +4009,7 @@ Empty compound terms retain all their delimiter leaves (BRE)
 0:12 - 0:13                             "]"
 0:13 - 0:19                   bre_expression
 0:13 - 0:19                     simple_bre
-0:13 - 0:19                       nondupl_bre
+0:13 - 0:19                       operand: nondupl_bre
 0:13 - 0:19                         one_char_or_coll_elem_bre
 0:13 - 0:19                           bracket_expression
 0:13 - 0:14                             "["
@@ -3958,7 +4053,7 @@ Empty compound terms retain all their delimiter leaves (ERE)
 0:1  - 0:19               expression: extended_reg_exp
 0:1  - 0:19                 ere_branch
 0:1  - 0:7                    ere_expression
-0:1  - 0:7                      one_char_or_coll_elem_ere
+0:1  - 0:7                      operand: one_char_or_coll_elem_ere
 0:1  - 0:7                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:6                          matching_list
@@ -3976,7 +4071,7 @@ Empty compound terms retain all their delimiter leaves (ERE)
 0:5  - 0:6                                      "]"
 0:6  - 0:7                          "]"
 0:7  - 0:13                   ere_expression
-0:7  - 0:13                     one_char_or_coll_elem_ere
+0:7  - 0:13                     operand: one_char_or_coll_elem_ere
 0:7  - 0:13                       bracket_expression
 0:7  - 0:8                          "["
 0:8  - 0:12                         matching_list
@@ -3995,7 +4090,7 @@ Empty compound terms retain all their delimiter leaves (ERE)
 0:11 - 0:12                                       "]"
 0:12 - 0:13                         "]"
 0:13 - 0:19                   ere_expression
-0:13 - 0:19                     one_char_or_coll_elem_ere
+0:13 - 0:19                     operand: one_char_or_coll_elem_ere
 0:13 - 0:19                       bracket_expression
 0:13 - 0:14                         "["
 0:14 - 0:18                         matching_list
@@ -4038,7 +4133,7 @@ s/[[:al pha:
 0:2  - 0:12               bre_branch
 0:2  - 0:12                 bre_expression
 0:2  - 0:12                   simple_bre
-0:2  - 0:12                     nondupl_bre
+0:2  - 0:12                     operand: nondupl_bre
 0:2  - 0:12                       one_char_or_coll_elem_bre
 0:2  - 0:12                         bracket_expression
 0:2  - 0:3                            "["
@@ -4084,7 +4179,7 @@ s/[[:al pha:
 0:2  - 0:12             expression: extended_reg_exp
 0:2  - 0:12               ere_branch
 0:2  - 0:12                 ere_expression
-0:2  - 0:12                   one_char_or_coll_elem_ere
+0:2  - 0:12                   operand: one_char_or_coll_elem_ere
 0:2  - 0:12                     bracket_expression
 0:2  - 0:3                        "["
 0:3  - 0:12                       matching_list
@@ -4131,7 +4226,7 @@ A missing class close retains separated name fragments (BRE)
 0:1  - 0:14                 bre_branch
 0:1  - 0:14                   bre_expression
 0:1  - 0:14                     simple_bre
-0:1  - 0:14                       nondupl_bre
+0:1  - 0:14                       operand: nondupl_bre
 0:1  - 0:14                         one_char_or_coll_elem_bre
 0:1  - 0:14                           bracket_expression
 0:1  - 0:2                              "["
@@ -4186,7 +4281,7 @@ A missing class close retains separated name fragments (ERE)
 0:1  - 0:14               expression: extended_reg_exp
 0:1  - 0:14                 ere_branch
 0:1  - 0:14                   ere_expression
-0:1  - 0:14                     one_char_or_coll_elem_ere
+0:1  - 0:14                     operand: one_char_or_coll_elem_ere
 0:1  - 0:14                       bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:14                         matching_list

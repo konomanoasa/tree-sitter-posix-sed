@@ -57,7 +57,7 @@ s/a/b/2g
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -86,7 +86,7 @@ s/a/b/2g
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -115,7 +115,7 @@ s/a/b/g2
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -144,7 +144,7 @@ s/a/b/g2
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -173,7 +173,7 @@ s/a/b/gip2
 0:2  - 0:3                bre_branch
 0:2  - 0:3                  bre_expression
 0:2  - 0:3                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
@@ -204,7 +204,7 @@ s/a/b/gip2
 0:2  - 0:3              expression: extended_reg_exp
 0:2  - 0:3                ere_branch
 0:2  - 0:3                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
 0:4  - 0:5              replacement: replacement
@@ -235,7 +235,7 @@ s/a/b/2gg3
 0:2  - 0:3                bre_branch
 0:2  - 0:3                  bre_expression
 0:2  - 0:3                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
@@ -266,7 +266,7 @@ s/a/b/2gg3
 0:2  - 0:3              expression: extended_reg_exp
 0:2  - 0:3                ere_branch
 0:2  - 0:3                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
 0:4  - 0:5              replacement: replacement
@@ -297,7 +297,7 @@ s/a/b/2ip
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -327,7 +327,7 @@ s/a/b/2ip
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -442,7 +442,7 @@ s/a/b/gg
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -471,7 +471,7 @@ s/a/b/gg
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -555,7 +555,7 @@ s/a/b/w
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -590,7 +590,7 @@ s/a/b/w
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -624,7 +624,7 @@ s/a/x/qq  rrp
 0:2  - 0:3                bre_branch
 0:2  - 0:3                  bre_expression
 0:2  - 0:3                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
@@ -655,7 +655,7 @@ s/a/x/qq  rrp
 0:2  - 0:3              expression: extended_reg_exp
 0:2  - 0:3                ere_branch
 0:2  - 0:3                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
 0:4  - 0:5              replacement: replacement
@@ -832,7 +832,7 @@ s&a&\&&
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `&`
@@ -858,7 +858,7 @@ s&a&\&&
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `&`
 0:4 - 0:6             replacement: replacement
@@ -894,6 +894,74 @@ s//\q\r\t\n\L\x41\é/
     (command_separator)))
 
 ==================
+An escaped delimiter digit completes the pattern escape (BRE)
+:language(posix_sed)
+:cst
+==================
+s1a\x4\1b1X1
+---
+
+0:0  - 0:12   script
+0:0  - 0:12     command_list
+0:0  - 0:12       editing_command
+0:0  - 0:12         function: function
+0:0  - 0:12           substitute_function
+0:0  - 0:1              verb: function_verb `s`
+0:1  - 0:2              opening: delimiter `1`
+0:2  - 0:9              expression: basic_reg_exp
+0:2  - 0:9                bre_branch
+0:2  - 0:3                  bre_expression
+0:2  - 0:3                    simple_bre
+0:2  - 0:3                      operand: nondupl_bre
+0:2  - 0:3                        one_char_or_coll_elem_bre
+0:2  - 0:3                          ordinary_character `a`
+0:3  - 0:8                  bre_expression
+0:3  - 0:8                    simple_bre
+0:3  - 0:8                      operand: nondupl_bre
+0:3  - 0:8                        one_char_or_coll_elem_bre
+0:3  - 0:8                          sed_character_escape `\\x4\\1`
+0:8  - 0:9                  bre_expression
+0:8  - 0:9                    simple_bre
+0:8  - 0:9                      operand: nondupl_bre
+0:8  - 0:9                        one_char_or_coll_elem_bre
+0:8  - 0:9                          ordinary_character `b`
+0:9  - 0:10             middle: delimiter `1`
+0:10 - 0:11             replacement: replacement
+0:10 - 0:11               replacement_literal `X`
+0:11 - 0:12             closing: delimiter `1`
+
+==================
+An escaped delimiter digit completes the pattern escape (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+s1a\x4\1b1X1
+---
+
+0:0  - 0:12   script
+0:0  - 0:12     command_list
+0:0  - 0:12       editing_command
+0:0  - 0:12         function: function
+0:0  - 0:12           substitute_function
+0:0  - 0:1              verb: function_verb `s`
+0:1  - 0:2              opening: delimiter `1`
+0:2  - 0:9              expression: extended_reg_exp
+0:2  - 0:9                ere_branch
+0:2  - 0:3                  ere_expression
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
+0:2  - 0:3                      ordinary_character `a`
+0:3  - 0:8                  ere_expression
+0:3  - 0:8                    operand: one_char_or_coll_elem_ere
+0:3  - 0:8                      sed_character_escape `\\x4\\1`
+0:8  - 0:9                  ere_expression
+0:8  - 0:9                    operand: one_char_or_coll_elem_ere
+0:8  - 0:9                      ordinary_character `b`
+0:9  - 0:10             middle: delimiter `1`
+0:10 - 0:11             replacement: replacement
+0:10 - 0:11               replacement_literal `X`
+0:11 - 0:12             closing: delimiter `1`
+
+==================
 Numeric and control replacement arguments retain full source leaves (BRE)
 :language(posix_sed)
 :cst
@@ -912,7 +980,7 @@ s/a/\x41\o101\d065\cA\x/
 0:2  - 0:3                bre_branch
 0:2  - 0:3                  bre_expression
 0:2  - 0:3                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
@@ -942,7 +1010,7 @@ s/a/\x41\o101\d065\cA\x/
 0:2  - 0:3              expression: extended_reg_exp
 0:2  - 0:3                ere_branch
 0:2  - 0:3                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
 0:3  - 0:4              middle: delimiter `/`
 0:4  - 0:23             replacement: replacement
@@ -1068,7 +1136,7 @@ s/a/b
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1096,7 +1164,7 @@ s/a/b
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -1124,7 +1192,7 @@ s/a/\   /
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1155,7 +1223,7 @@ s/a/\   /
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:8             replacement: replacement
@@ -1188,7 +1256,7 @@ q
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1227,7 +1295,7 @@ q
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:7             replacement: replacement
@@ -1266,7 +1334,7 @@ q
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1306,7 +1374,7 @@ q
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:8             replacement: replacement
@@ -1346,7 +1414,7 @@ q
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1385,7 +1453,7 @@ q
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:7             replacement: replacement
@@ -1424,7 +1492,7 @@ q
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1462,7 +1530,7 @@ q
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:6             replacement: replacement
@@ -1499,7 +1567,7 @@ s/a/b/
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1528,7 +1596,7 @@ s/a/b/
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -1556,7 +1624,7 @@ s.\..x.
 0:2 - 0:4               bre_branch
 0:2 - 0:4                 bre_expression
 0:2 - 0:4                   simple_bre
-0:2 - 0:4                     nondupl_bre
+0:2 - 0:4                     operand: nondupl_bre
 0:2 - 0:4                       one_char_or_coll_elem_bre
 0:2 - 0:4                         escaped_delimiter `\\.`
 0:4 - 0:5             middle: delimiter `.`
@@ -1582,7 +1650,7 @@ s.\..x.
 0:2 - 0:4             expression: extended_reg_exp
 0:2 - 0:4               ere_branch
 0:2 - 0:4                 ere_expression
-0:2 - 0:4                   one_char_or_coll_elem_ere
+0:2 - 0:4                   operand: one_char_or_coll_elem_ere
 0:2 - 0:4                     escaped_delimiter `\\.`
 0:4 - 0:5             middle: delimiter `.`
 0:5 - 0:6             replacement: replacement
@@ -1675,7 +1743,7 @@ s/a/b/g
 0:2 - 0:3               bre_branch
 0:2 - 0:3                 bre_expression
 0:2 - 0:3                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
@@ -1706,7 +1774,7 @@ s/a/b/g
 0:2 - 0:3             expression: extended_reg_exp
 0:2 - 0:3               ere_branch
 0:2 - 0:3                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
 0:3 - 0:4             middle: delimiter `/`
 0:4 - 0:5             replacement: replacement
@@ -1788,12 +1856,12 @@ s/é😀/é/
 0:2  - 0:8                bre_branch
 0:2  - 0:4                  bre_expression
 0:2  - 0:4                    simple_bre
-0:2  - 0:4                      nondupl_bre
+0:2  - 0:4                      operand: nondupl_bre
 0:2  - 0:4                        one_char_or_coll_elem_bre
 0:2  - 0:4                          ordinary_character `é`
 0:4  - 0:8                  bre_expression
 0:4  - 0:8                    simple_bre
-0:4  - 0:8                      nondupl_bre
+0:4  - 0:8                      operand: nondupl_bre
 0:4  - 0:8                        one_char_or_coll_elem_bre
 0:4  - 0:8                          ordinary_character `😀`
 0:8  - 0:9              middle: delimiter `/`
@@ -1831,10 +1899,10 @@ s/é😀/é/
 0:2  - 0:8              expression: extended_reg_exp
 0:2  - 0:8                ere_branch
 0:2  - 0:4                  ere_expression
-0:2  - 0:4                    one_char_or_coll_elem_ere
+0:2  - 0:4                    operand: one_char_or_coll_elem_ere
 0:2  - 0:4                      ordinary_character `é`
 0:4  - 0:8                  ere_expression
-0:4  - 0:8                    one_char_or_coll_elem_ere
+0:4  - 0:8                    operand: one_char_or_coll_elem_ere
 0:4  - 0:8                      ordinary_character `😀`
 0:8  - 0:9              middle: delimiter `/`
 0:9  - 0:12             replacement: replacement

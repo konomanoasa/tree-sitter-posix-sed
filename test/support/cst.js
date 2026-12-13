@@ -63,16 +63,6 @@ function subtree(nodes, index) {
   return nodes.slice(index, end);
 }
 
-function directDelimiterLeafLines(nodes, ownerType) {
-  const owner = nodes.findIndex(({ kind }) => kind === ownerType);
-  assert.notEqual(owner, -1, `missing ${ownerType}`);
-  return nodes
-    .filter(({ parent, kind }) => parent === owner && kind.startsWith('"'))
-    .map(
-      ({ start, end, kind }) => `${start.join(":")} - ${end.join(":")} ${kind}`,
-    );
-}
-
 function issueSignatures(nodes, root = 0) {
   return subtree(nodes, root).flatMap((issue, offset) => {
     if (issue.kind !== "syntax_issue") return [];
@@ -186,7 +176,6 @@ function parseCst(tree, source) {
 
 export {
   assertNoNodes,
-  directDelimiterLeafLines,
   issuePaths,
   issueSignatures,
   nodeRange,

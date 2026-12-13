@@ -87,7 +87,6 @@
 [
   (class_name)
   (collating_element_multi)
-  (collating_element_single)
   (meta_character)
 ] @character.special
 
@@ -155,6 +154,15 @@
   "," @punctuation.delimiter)
 
 (ordinary_character) @string.regexp
+
+(end_range
+  (collating_element_single) @string.regexp)
+
+(collating_symbol
+  (collating_element_single) @character.special)
+
+(equivalence_class
+  (collating_element_single) @character.special)
 
 [
   (replacement_literal)

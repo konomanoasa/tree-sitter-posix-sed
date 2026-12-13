@@ -19,24 +19,24 @@ s#^\(ab*\)\{2,3\}$#x#
 0:2  - 0:18                 bre_expression
 0:2  - 0:3                    "^"
 0:3  - 0:17                   simple_bre
-0:3  - 0:10                     nondupl_bre
+0:3  - 0:10                     operand: nondupl_bre
 0:3  - 0:5                        "\\("
-0:5  - 0:8                        expression: basic_reg_exp
+0:5  - 0:8                        body: basic_reg_exp
 0:5  - 0:8                          bre_branch
 0:5  - 0:6                            bre_expression
 0:5  - 0:6                              simple_bre
-0:5  - 0:6                                nondupl_bre
+0:5  - 0:6                                operand: nondupl_bre
 0:5  - 0:6                                  one_char_or_coll_elem_bre
 0:5  - 0:6                                    ordinary_character `a`
 0:6  - 0:8                            bre_expression
 0:6  - 0:8                              simple_bre
-0:6  - 0:7                                nondupl_bre
+0:6  - 0:7                                operand: nondupl_bre
 0:6  - 0:7                                  one_char_or_coll_elem_bre
 0:6  - 0:7                                    ordinary_character `b`
-0:7  - 0:8                                bre_dupl_symbol
+0:7  - 0:8                                quantifier: bre_dupl_symbol
 0:7  - 0:8                                  "*"
 0:8  - 0:10                       "\\)"
-0:10 - 0:17                     bre_dupl_symbol
+0:10 - 0:17                     quantifier: bre_dupl_symbol
 0:10 - 0:12                       "\\{"
 0:12 - 0:13                       minimum: duplication_count `2`
 0:13 - 0:14                       ","
@@ -70,12 +70,12 @@ A quoted character is a direct source leaf (BRE)
 0:1 - 0:4                 bre_branch
 0:1 - 0:2                   bre_expression
 0:1 - 0:2                     simple_bre
-0:1 - 0:2                       nondupl_bre
+0:1 - 0:2                       operand: nondupl_bre
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           ordinary_character `a`
 0:2 - 0:4                   bre_expression
 0:2 - 0:4                     simple_bre
-0:2 - 0:4                       nondupl_bre
+0:2 - 0:4                       operand: nondupl_bre
 0:2 - 0:4                         one_char_or_coll_elem_bre
 0:2 - 0:4                           quoted_character `\\.`
 0:4 - 0:5               closing: delimiter `/`
@@ -104,10 +104,10 @@ A quoted character is a direct source leaf (ERE)
 0:1 - 0:4               expression: extended_reg_exp
 0:1 - 0:4                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:4                   ere_expression
-0:2 - 0:4                     one_char_or_coll_elem_ere
+0:2 - 0:4                     operand: one_char_or_coll_elem_ere
 0:2 - 0:4                       quoted_character `\\.`
 0:4 - 0:5               closing: delimiter `/`
 0:5 - 0:6         function: function
@@ -168,26 +168,26 @@ s#^(ab|c)+d{2,3}$#x#
 0:2  - 0:3                    "^"
 0:3  - 0:10                 ere_expression
 0:3  - 0:4                    "("
-0:4  - 0:8                    expression: extended_reg_exp
+0:4  - 0:8                    body: extended_reg_exp
 0:4  - 0:6                      ere_branch
 0:4  - 0:5                        ere_expression
-0:4  - 0:5                          one_char_or_coll_elem_ere
+0:4  - 0:5                          operand: one_char_or_coll_elem_ere
 0:4  - 0:5                            ordinary_character `a`
 0:5  - 0:6                        ere_expression
-0:5  - 0:6                          one_char_or_coll_elem_ere
+0:5  - 0:6                          operand: one_char_or_coll_elem_ere
 0:5  - 0:6                            ordinary_character `b`
 0:6  - 0:7                      "|"
 0:7  - 0:8                      ere_branch
 0:7  - 0:8                        ere_expression
-0:7  - 0:8                          one_char_or_coll_elem_ere
+0:7  - 0:8                          operand: one_char_or_coll_elem_ere
 0:7  - 0:8                            ordinary_character `c`
 0:8  - 0:9                    ")"
-0:9  - 0:10                   ere_dupl_symbol
+0:9  - 0:10                   quantifier: ere_dupl_symbol
 0:9  - 0:10                     "+"
 0:10 - 0:16                 ere_expression
-0:10 - 0:11                   one_char_or_coll_elem_ere
+0:10 - 0:11                   operand: one_char_or_coll_elem_ere
 0:10 - 0:11                     ordinary_character `d`
-0:11 - 0:16                   ere_dupl_symbol
+0:11 - 0:16                   quantifier: ere_dupl_symbol
 0:11 - 0:12                     "{"
 0:12 - 0:13                     minimum: duplication_count `2`
 0:13 - 0:14                     ","
@@ -223,7 +223,7 @@ An unmatched ERE closer remains ordinary text (ERE)
 0:1 - 0:2                     "("
 0:2 - 0:3                     ")"
 0:3 - 0:4                   ere_expression
-0:3 - 0:4                     one_char_or_coll_elem_ere
+0:3 - 0:4                     operand: one_char_or_coll_elem_ere
 0:3 - 0:4                       ordinary_character `)`
 0:4 - 0:5               closing: delimiter `/`
 0:5 - 0:6         function: function
@@ -283,12 +283,12 @@ s/a**/x/
 0:2 - 0:5               bre_branch
 0:2 - 0:5                 bre_expression
 0:2 - 0:5                   simple_bre
-0:2 - 0:3                     nondupl_bre
+0:2 - 0:3                     operand: nondupl_bre
 0:2 - 0:3                       one_char_or_coll_elem_bre
 0:2 - 0:3                         ordinary_character `a`
-0:3 - 0:4                     bre_dupl_symbol
+0:3 - 0:4                     quantifier: bre_dupl_symbol
 0:3 - 0:4                       "*"
-0:4 - 0:5                     bre_dupl_symbol
+0:4 - 0:5                     quantifier: bre_dupl_symbol
 0:4 - 0:5                       "*"
 0:5 - 0:6             middle: delimiter `/`
 0:6 - 0:7             replacement: replacement
@@ -317,7 +317,7 @@ An unmatched unmatched_subexpression_close remains a source leaf (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         issue: syntax_issue
 0:1 - 0:3                           undefined_syntax
 0:1 - 0:3                             unmatched_subexpression_close `\\)`
@@ -503,13 +503,13 @@ A nonempty group owns its expression and delimiters (BRE)
 0:1 - 0:6                 bre_branch
 0:1 - 0:6                   bre_expression
 0:1 - 0:6                     simple_bre
-0:1 - 0:6                       nondupl_bre
+0:1 - 0:6                       operand: nondupl_bre
 0:1 - 0:3                         "\\("
-0:3 - 0:4                         expression: basic_reg_exp
+0:3 - 0:4                         body: basic_reg_exp
 0:3 - 0:4                           bre_branch
 0:3 - 0:4                             bre_expression
 0:3 - 0:4                               simple_bre
-0:3 - 0:4                                 nondupl_bre
+0:3 - 0:4                                 operand: nondupl_bre
 0:3 - 0:4                                   one_char_or_coll_elem_bre
 0:3 - 0:4                                     ordinary_character `a`
 0:4 - 0:6                         "\\)"
@@ -540,10 +540,10 @@ A nonempty group owns its expression and delimiters (ERE)
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:3                     expression: extended_reg_exp
+0:2 - 0:3                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                     ")"
 0:4 - 0:5               closing: delimiter `/`
@@ -885,9 +885,9 @@ s?a*\??x?
 0:2 - 0:6             expression: extended_reg_exp
 0:2 - 0:6               ere_branch
 0:2 - 0:6                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
-0:3 - 0:6                   ere_dupl_symbol
+0:3 - 0:6                   quantifier: ere_dupl_symbol
 0:3 - 0:4                     "*"
 0:4 - 0:6                     modifier: escaped_delimiter `\\?`
 0:6 - 0:7             middle: delimiter `?`
@@ -973,7 +973,7 @@ An empty group retains both delimiters (BRE)
 0:1 - 0:5                 bre_branch
 0:1 - 0:5                   bre_expression
 0:1 - 0:5                     simple_bre
-0:1 - 0:5                       nondupl_bre
+0:1 - 0:5                       operand: nondupl_bre
 0:1 - 0:3                         "\\("
 0:3 - 0:5                         "\\)"
 0:5 - 0:6               closing: delimiter `/`
@@ -1321,7 +1321,7 @@ s/\(/x/
 0:2 - 0:4               bre_branch
 0:2 - 0:4                 bre_expression
 0:2 - 0:4                   simple_bre
-0:2 - 0:4                     nondupl_bre
+0:2 - 0:4                     operand: nondupl_bre
 0:2 - 0:4                       "\\("
 0:4 - 0:4                       issue: syntax_issue
 0:4 - 0:4                         undefined_syntax
@@ -1448,7 +1448,7 @@ s/(/x/
 0:5 - 0:6             closing: delimiter `/`
 
 ==================
-An interval escape with no usable delimiter is invalid at EOF (ERE)
+A trailing backslash can start a numeric escape in an ERE interval at EOF
 :language(posix_sed_ere)
 :cst
 ==================
@@ -1465,14 +1465,14 @@ s/a{1\
 0:2 - 0:6             expression: extended_reg_exp
 0:2 - 0:6               ere_branch
 0:2 - 0:6                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
-0:3 - 0:6                   ere_dupl_symbol
+0:3 - 0:6                   quantifier: ere_dupl_symbol
 0:3 - 0:4                     "{"
-0:4 - 0:5                     minimum: duplication_count `1`
+0:4 - 0:5                     count: duplication_count `1`
 0:5 - 0:6                     issue: syntax_issue
-0:5 - 0:6                       undefined_syntax
-0:5 - 0:6                         invalid_interval_character `\\`
+0:5 - 0:6                       incomplete_syntax
+0:5 - 0:6                         incomplete_regular_expression_escape `\\`
 0:6 - 0:6                     issue: syntax_issue
 0:6 - 0:6                       incomplete_syntax
 0:6 - 0:6                         missing_interval_close
@@ -1592,10 +1592,10 @@ s[\[a-[x[
 0:2 - 0:6               bre_branch
 0:2 - 0:6                 bre_expression
 0:2 - 0:6                   simple_bre
-0:2 - 0:6                     nondupl_bre
+0:2 - 0:6                     operand: nondupl_bre
 0:2 - 0:6                       one_char_or_coll_elem_bre
 0:2 - 0:6                         bracket_expression
-0:2 - 0:4                           escaped_delimiter `\\[`
+0:2 - 0:4                           opening: escaped_delimiter `\\[`
 0:4 - 0:6                           matching_list
 0:4 - 0:6                             bracket_list
 0:4 - 0:5                               follow_list
@@ -1633,9 +1633,9 @@ s[\[a-[x[
 0:2 - 0:6             expression: extended_reg_exp
 0:2 - 0:6               ere_branch
 0:2 - 0:6                 ere_expression
-0:2 - 0:6                   one_char_or_coll_elem_ere
+0:2 - 0:6                   operand: one_char_or_coll_elem_ere
 0:2 - 0:6                     bracket_expression
-0:2 - 0:4                       escaped_delimiter `\\[`
+0:2 - 0:4                       opening: escaped_delimiter `\\[`
 0:4 - 0:6                       matching_list
 0:4 - 0:6                         bracket_list
 0:4 - 0:5                           follow_list
@@ -1720,7 +1720,7 @@ Rejects optional BRE anchors while accepting GNU duplication and alternation
     (command_separator)))
 
 ==================
-Keeps nonconforming BRE subexpression anchors structured for duplication recovery
+A BRE subexpression anchor leaves following stars and escaped braces literal
 :language(posix_sed)
 ==================
 /\(^*\)\(^\{1\}\)/p
@@ -1767,11 +1767,19 @@ Keeps nonconforming BRE subexpression anchors structured for duplication recover
                                       (bre_subexpression_left_anchor)))))))
                           (bre_expression
                             (simple_bre
-                              (syntax_issue
-                                (undefined_syntax
-                                  (leading_duplication_symbol
-                                    (bre_dupl_symbol
-                                      (duplication_count))))))))))))))
+                              (nondupl_bre
+                                (one_char_or_coll_elem_bre
+                                  (sed_character_escape)))))
+                          (bre_expression
+                            (simple_bre
+                              (nondupl_bre
+                                (one_char_or_coll_elem_bre
+                                  (ordinary_character)))))
+                          (bre_expression
+                            (simple_bre
+                              (nondupl_bre
+                                (one_char_or_coll_elem_bre
+                                  (sed_character_escape))))))))))))
             (delimiter))))
       (function
         (print_function
@@ -1798,25 +1806,25 @@ BRE subexpression anchors retain their application-requirement issues (BRE)
 0:1  - 0:8                  bre_branch
 0:1  - 0:8                    bre_expression
 0:1  - 0:8                      simple_bre
-0:1  - 0:8                        nondupl_bre
+0:1  - 0:8                        operand: nondupl_bre
 0:1  - 0:3                          "\\("
-0:3  - 0:6                          expression: basic_reg_exp
+0:3  - 0:6                          body: basic_reg_exp
 0:3  - 0:6                            bre_branch
 0:3  - 0:4                              bre_expression
 0:3  - 0:4                                simple_bre
-0:3  - 0:4                                  nondupl_bre
+0:3  - 0:4                                  operand: nondupl_bre
 0:3  - 0:4                                    one_char_or_coll_elem_bre
 0:3  - 0:4                                      issue: syntax_issue
 0:3  - 0:4                                        nonconforming_syntax
 0:3  - 0:4                                          bre_subexpression_left_anchor `^`
 0:4  - 0:5                              bre_expression
 0:4  - 0:5                                simple_bre
-0:4  - 0:5                                  nondupl_bre
+0:4  - 0:5                                  operand: nondupl_bre
 0:4  - 0:5                                    one_char_or_coll_elem_bre
 0:4  - 0:5                                      ordinary_character `a`
 0:5  - 0:6                              bre_expression
 0:5  - 0:6                                simple_bre
-0:5  - 0:6                                  nondupl_bre
+0:5  - 0:6                                  operand: nondupl_bre
 0:5  - 0:6                                    one_char_or_coll_elem_bre
 0:5  - 0:6                                      issue: syntax_issue
 0:5  - 0:6                                        nonconforming_syntax
@@ -1849,13 +1857,13 @@ s/\(a\)/x/
 0:2  - 0:7                bre_branch
 0:2  - 0:7                  bre_expression
 0:2  - 0:7                    simple_bre
-0:2  - 0:7                      nondupl_bre
+0:2  - 0:7                      operand: nondupl_bre
 0:2  - 0:4                        "\\("
-0:4  - 0:5                        expression: basic_reg_exp
+0:4  - 0:5                        body: basic_reg_exp
 0:4  - 0:5                          bre_branch
 0:4  - 0:5                            bre_expression
 0:4  - 0:5                              simple_bre
-0:4  - 0:5                                nondupl_bre
+0:4  - 0:5                                operand: nondupl_bre
 0:4  - 0:5                                  one_char_or_coll_elem_bre
 0:4  - 0:5                                    ordinary_character `a`
 0:5  - 0:7                        "\\)"
@@ -1886,10 +1894,10 @@ s/(a)/x/
 0:2 - 0:5               ere_branch
 0:2 - 0:5                 ere_expression
 0:2 - 0:3                   "("
-0:3 - 0:4                   expression: extended_reg_exp
+0:3 - 0:4                   body: extended_reg_exp
 0:3 - 0:4                     ere_branch
 0:3 - 0:4                       ere_expression
-0:3 - 0:4                         one_char_or_coll_elem_ere
+0:3 - 0:4                         operand: one_char_or_coll_elem_ere
 0:3 - 0:4                           ordinary_character `a`
 0:4 - 0:5                   ")"
 0:5 - 0:6             middle: delimiter `/`
@@ -1944,7 +1952,7 @@ s/\(\)/x/
 0:2 - 0:6               bre_branch
 0:2 - 0:6                 bre_expression
 0:2 - 0:6                   simple_bre
-0:2 - 0:6                     nondupl_bre
+0:2 - 0:6                     operand: nondupl_bre
 0:2 - 0:4                       "\\("
 0:4 - 0:6                       "\\)"
 0:6 - 0:7             middle: delimiter `/`
@@ -1971,13 +1979,13 @@ A nested empty group has no expression of its own (BRE)
 0:1  - 0:9                  bre_branch
 0:1  - 0:9                    bre_expression
 0:1  - 0:9                      simple_bre
-0:1  - 0:9                        nondupl_bre
+0:1  - 0:9                        operand: nondupl_bre
 0:1  - 0:3                          "\\("
-0:3  - 0:7                          expression: basic_reg_exp
+0:3  - 0:7                          body: basic_reg_exp
 0:3  - 0:7                            bre_branch
 0:3  - 0:7                              bre_expression
 0:3  - 0:7                                simple_bre
-0:3  - 0:7                                  nondupl_bre
+0:3  - 0:7                                  operand: nondupl_bre
 0:3  - 0:5                                    "\\("
 0:5  - 0:7                                    "\\)"
 0:7  - 0:9                          "\\)"
@@ -2005,10 +2013,10 @@ An empty group can be repeated (BRE)
 0:1 - 0:6                 bre_branch
 0:1 - 0:6                   bre_expression
 0:1 - 0:6                     simple_bre
-0:1 - 0:5                       nondupl_bre
+0:1 - 0:5                       operand: nondupl_bre
 0:1 - 0:3                         "\\("
 0:3 - 0:5                         "\\)"
-0:5 - 0:6                       bre_dupl_symbol
+0:5 - 0:6                       quantifier: bre_dupl_symbol
 0:5 - 0:6                         "*"
 0:6 - 0:7               closing: delimiter `/`
 0:7 - 0:8         function: function
@@ -2034,17 +2042,17 @@ An empty group between literals remains a group (BRE)
 0:1 - 0:7                 bre_branch
 0:1 - 0:2                   bre_expression
 0:1 - 0:2                     simple_bre
-0:1 - 0:2                       nondupl_bre
+0:1 - 0:2                       operand: nondupl_bre
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           ordinary_character `a`
 0:2 - 0:6                   bre_expression
 0:2 - 0:6                     simple_bre
-0:2 - 0:6                       nondupl_bre
+0:2 - 0:6                       operand: nondupl_bre
 0:2 - 0:4                         "\\("
 0:4 - 0:6                         "\\)"
 0:6 - 0:7                   bre_expression
 0:6 - 0:7                     simple_bre
-0:6 - 0:7                       nondupl_bre
+0:6 - 0:7                       operand: nondupl_bre
 0:6 - 0:7                         one_char_or_coll_elem_bre
 0:6 - 0:7                           ordinary_character `b`
 0:7 - 0:8               closing: delimiter `/`
@@ -2071,12 +2079,12 @@ A backreference can follow an empty BRE group (BRE)
 0:1 - 0:7                 bre_branch
 0:1 - 0:5                   bre_expression
 0:1 - 0:5                     simple_bre
-0:1 - 0:5                       nondupl_bre
+0:1 - 0:5                       operand: nondupl_bre
 0:1 - 0:3                         "\\("
 0:3 - 0:5                         "\\)"
 0:5 - 0:7                   bre_expression
 0:5 - 0:7                     simple_bre
-0:5 - 0:7                       nondupl_bre
+0:5 - 0:7                       operand: nondupl_bre
 0:5 - 0:7                         backreference `\\1`
 0:7 - 0:8               closing: delimiter `/`
 0:8 - 0:9         function: function
@@ -2103,7 +2111,7 @@ s/\(\)/x/
 0:2 - 0:6               bre_branch
 0:2 - 0:6                 bre_expression
 0:2 - 0:6                   simple_bre
-0:2 - 0:6                     nondupl_bre
+0:2 - 0:6                     operand: nondupl_bre
 0:2 - 0:4                       "\\("
 0:4 - 0:6                       "\\)"
 0:6 - 0:7             middle: delimiter `/`
@@ -2188,7 +2196,7 @@ A nested empty group has no expression of its own (ERE)
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                     body: extended_reg_exp
 0:2 - 0:4                       ere_branch
 0:2 - 0:4                         ere_expression
 0:2 - 0:3                           "("
@@ -2219,7 +2227,7 @@ An empty group can be repeated (ERE)
 0:1 - 0:5                   ere_expression
 0:1 - 0:2                     "("
 0:2 - 0:3                     ")"
-0:3 - 0:5                     ere_dupl_symbol
+0:3 - 0:5                     quantifier: ere_dupl_symbol
 0:3 - 0:4                       "*"
 0:4 - 0:5                       modifier: repetition_modifier `?`
 0:5 - 0:6               closing: delimiter `/`
@@ -2245,13 +2253,13 @@ An empty group between literals remains a group (ERE)
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:4                   ere_expression
 0:2 - 0:3                     "("
 0:3 - 0:4                     ")"
 0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                     operand: one_char_or_coll_elem_ere
 0:4 - 0:5                       ordinary_character `b`
 0:5 - 0:6               closing: delimiter `/`
 0:6 - 0:7         function: function
@@ -2281,7 +2289,7 @@ An empty group can precede an ERE alternative (ERE)
 0:3 - 0:4                 "|"
 0:4 - 0:5                 ere_branch
 0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                     operand: one_char_or_coll_elem_ere
 0:4 - 0:5                       ordinary_character `a`
 0:5 - 0:6               closing: delimiter `/`
 0:6 - 0:7         function: function
@@ -2307,10 +2315,10 @@ An alternative can contain an empty group (ERE)
 0:1 - 0:7                 ere_branch
 0:1 - 0:7                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:6                     expression: extended_reg_exp
+0:2 - 0:6                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                       "|"
 0:4 - 0:6                       ere_branch
@@ -2343,7 +2351,7 @@ An empty alternative inside a group belongs to its expression (ERE)
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:3                     expression: extended_reg_exp
+0:2 - 0:3                     body: extended_reg_exp
 0:2 - 0:3                       "|"
 0:3 - 0:4                     ")"
 0:4 - 0:5               closing: delimiter `/`
@@ -2400,11 +2408,11 @@ An empty grouped leading alternative has no invented branch (ERE)
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                     body: extended_reg_exp
 0:2 - 0:3                       "|"
 0:3 - 0:4                       ere_branch
 0:3 - 0:4                         ere_expression
-0:3 - 0:4                           one_char_or_coll_elem_ere
+0:3 - 0:4                           operand: one_char_or_coll_elem_ere
 0:3 - 0:4                             ordinary_character `a`
 0:4 - 0:5                     ")"
 0:5 - 0:6               closing: delimiter `/`
@@ -2431,10 +2439,10 @@ An empty grouped trailing alternative has no invented branch (ERE)
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                       "|"
 0:4 - 0:5                     ")"
@@ -2462,7 +2470,7 @@ An empty two grouped alternative has no invented branch (ERE)
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:3                     expression: extended_reg_exp
+0:2 - 0:3                     body: extended_reg_exp
 0:2 - 0:3                       "|"
 0:3 - 0:4                     ")"
 0:4 - 0:5               closing: delimiter `/`
@@ -2490,18 +2498,18 @@ A group closer after a malformed interval remains outside it (BRE)
 0:1  - 0:9                  bre_branch
 0:1  - 0:9                    bre_expression
 0:1  - 0:9                      simple_bre
-0:1  - 0:9                        nondupl_bre
+0:1  - 0:9                        operand: nondupl_bre
 0:1  - 0:3                          "\\("
-0:3  - 0:7                          expression: basic_reg_exp
+0:3  - 0:7                          body: basic_reg_exp
 0:3  - 0:7                            bre_branch
 0:3  - 0:7                              bre_expression
 0:3  - 0:7                                simple_bre
-0:3  - 0:4                                  nondupl_bre
+0:3  - 0:4                                  operand: nondupl_bre
 0:3  - 0:4                                    one_char_or_coll_elem_bre
 0:3  - 0:4                                      ordinary_character `a`
-0:4  - 0:7                                  bre_dupl_symbol
+0:4  - 0:7                                  quantifier: bre_dupl_symbol
 0:4  - 0:6                                    "\\{"
-0:6  - 0:7                                    minimum: duplication_count `2`
+0:6  - 0:7                                    count: duplication_count `2`
 0:7  - 0:7                                    issue: syntax_issue
 0:7  - 0:7                                      undefined_syntax
 0:7  - 0:7                                        missing_interval_close
@@ -2532,7 +2540,7 @@ An unfinished empty group has no invented body (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         "\\("
 0:3 - 0:3                         issue: syntax_issue
 0:3 - 0:3                           incomplete_syntax
@@ -2563,7 +2571,7 @@ s/\(
 0:2 - 0:4               bre_branch
 0:2 - 0:4                 bre_expression
 0:2 - 0:4                   simple_bre
-0:2 - 0:4                     nondupl_bre
+0:2 - 0:4                     operand: nondupl_bre
 0:2 - 0:4                       "\\("
 0:4 - 0:4                       issue: syntax_issue
 0:4 - 0:4                         incomplete_syntax
@@ -2592,14 +2600,14 @@ A group closer after a malformed interval remains outside it (ERE)
 0:1 - 0:6                 ere_branch
 0:1 - 0:6                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:5                     expression: extended_reg_exp
+0:2 - 0:5                     body: extended_reg_exp
 0:2 - 0:5                       ere_branch
 0:2 - 0:5                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
-0:3 - 0:5                           ere_dupl_symbol
+0:3 - 0:5                           quantifier: ere_dupl_symbol
 0:3 - 0:4                             "{"
-0:4 - 0:5                             minimum: duplication_count `2`
+0:4 - 0:5                             count: duplication_count `2`
 0:5 - 0:5                             issue: syntax_issue
 0:5 - 0:5                               undefined_syntax
 0:5 - 0:5                                 missing_interval_close
@@ -2685,10 +2693,10 @@ An unfinished alternative and group retain independent issues (ERE)
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                       "|"
 0:4 - 0:4                     issue: syntax_issue
@@ -2720,11 +2728,11 @@ An unmatched group closer is malformed interval content after 1 (ERE)
 0:1 - 0:6               expression: extended_reg_exp
 0:1 - 0:6                 ere_branch
 0:1 - 0:6                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
-0:2 - 0:6                     ere_dupl_symbol
+0:2 - 0:6                     quantifier: ere_dupl_symbol
 0:2 - 0:3                       "{"
-0:3 - 0:4                       minimum: duplication_count `1`
+0:3 - 0:4                       count: duplication_count `1`
 0:4 - 0:5                       issue: syntax_issue
 0:4 - 0:5                         undefined_syntax
 0:4 - 0:5                           invalid_interval_character `)`
@@ -2755,9 +2763,9 @@ An unmatched group closer is malformed interval content after an omitted count (
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
-0:2 - 0:5                     ere_dupl_symbol
+0:2 - 0:5                     quantifier: ere_dupl_symbol
 0:2 - 0:3                       "{"
 0:3 - 0:4                       issue: syntax_issue
 0:3 - 0:4                         undefined_syntax
@@ -2935,14 +2943,14 @@ Numeric interval punctuation and counts preserve their fields (ERE)
 0:1  - 0:22               expression: extended_reg_exp
 0:1  - 0:22                 ere_branch
 0:1  - 0:22                   ere_expression
-0:1  - 0:2                      one_char_or_coll_elem_ere
+0:1  - 0:2                      operand: one_char_or_coll_elem_ere
 0:1  - 0:2                        ordinary_character `a`
-0:2  - 0:22                     ere_dupl_symbol
-0:2  - 0:6                        sed_character_escape `\\x7b`
+0:2  - 0:22                     quantifier: ere_dupl_symbol
+0:2  - 0:6                        opening: sed_character_escape `\\x7b`
 0:6  - 0:10                       minimum: sed_character_escape `\\x32`
 0:10 - 0:14                       sed_character_escape `\\x2c`
 0:14 - 0:18                       maximum: sed_character_escape `\\x33`
-0:18 - 0:22                       sed_character_escape `\\x7d`
+0:18 - 0:22                       closing: sed_character_escape `\\x7d`
 0:22 - 0:23               closing: delimiter `/`
 0:23 - 0:24         function: function
 0:23 - 0:24           print_function
@@ -2967,11 +2975,11 @@ s/a**?/x/
 0:2 - 0:6             expression: extended_reg_exp
 0:2 - 0:6               ere_branch
 0:2 - 0:6                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
-0:3 - 0:4                   ere_dupl_symbol
+0:3 - 0:4                   quantifier: ere_dupl_symbol
 0:3 - 0:4                     "*"
-0:4 - 0:6                   ere_dupl_symbol
+0:4 - 0:6                   quantifier: ere_dupl_symbol
 0:4 - 0:5                     "*"
 0:5 - 0:6                     modifier: repetition_modifier `?`
 0:6 - 0:7             middle: delimiter `/`
@@ -2982,7 +2990,7 @@ s/a**?/x/
 0:9 - 0:10         `\n`
 
 ==================
-Ends a leading empty BRE interval before a following expression
+Literal BRE braces at branch start leave a following interval intact
 :language(posix_sed)
 ==================
 /\{\}a\{1\}/p
@@ -3000,13 +3008,14 @@ Ends a leading empty BRE interval before a following expression
               (bre_branch
                 (bre_expression
                   (simple_bre
-                    (syntax_issue
-                      (undefined_syntax
-                        (leading_duplication_symbol
-                          (bre_dupl_symbol
-                            (syntax_issue
-                              (undefined_syntax
-                                (missing_interval_minimum)))))))))
+                    (nondupl_bre
+                      (one_char_or_coll_elem_bre
+                        (sed_character_escape)))))
+                (bre_expression
+                  (simple_bre
+                    (nondupl_bre
+                      (one_char_or_coll_elem_bre
+                        (sed_character_escape)))))
                 (bre_expression
                   (simple_bre
                     (nondupl_bre
@@ -3061,7 +3070,7 @@ s/x*\{\}y\{2\}/z/
     (command_separator)))
 
 ==================
-Preserves BRE interval recovery structure
+Distinguishes literal BRE braces from repetition after a star
 :language(posix_sed)
 ==================
 /\{3\}a*\{2\}\}/p
@@ -3079,11 +3088,19 @@ Preserves BRE interval recovery structure
               (bre_branch
                 (bre_expression
                   (simple_bre
-                    (syntax_issue
-                      (undefined_syntax
-                        (leading_duplication_symbol
-                          (bre_dupl_symbol
-                            (duplication_count)))))))
+                    (nondupl_bre
+                      (one_char_or_coll_elem_bre
+                        (sed_character_escape)))))
+                (bre_expression
+                  (simple_bre
+                    (nondupl_bre
+                      (one_char_or_coll_elem_bre
+                        (ordinary_character)))))
+                (bre_expression
+                  (simple_bre
+                    (nondupl_bre
+                      (one_char_or_coll_elem_bre
+                        (sed_character_escape)))))
                 (bre_expression
                   (simple_bre
                     (nondupl_bre
@@ -3095,9 +3112,8 @@ Preserves BRE interval recovery structure
                 (bre_expression
                   (simple_bre
                     (nondupl_bre
-                      (syntax_issue
-                        (undefined_syntax
-                          (unmatched_interval_close))))))))
+                      (one_char_or_coll_elem_bre
+                        (sed_character_escape)))))))
             (delimiter))))
       (function
         (print_function
@@ -3223,7 +3239,7 @@ Leaves an ordinary character outside a malformed BRE interval
     (command_separator)))
 
 ==================
-Rejects a BRE interval escape before its mandatory minimum at EOF
+A trailing backslash can supply the missing BRE interval count at EOF
 :language(posix_sed)
 ==================
 s/a\{\
@@ -3245,7 +3261,7 @@ s/a\{\
                       (ordinary_character)))
                   (bre_dupl_symbol
                     (syntax_issue
-                      (undefined_syntax
+                      (incomplete_syntax
                         (missing_interval_minimum)))
                     (syntax_issue
                       (incomplete_syntax
@@ -3311,10 +3327,10 @@ s/a\{\}/x/
 0:2  - 0:7                bre_branch
 0:2  - 0:7                  bre_expression
 0:2  - 0:7                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:7                      bre_dupl_symbol
+0:3  - 0:7                      quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:5                        issue: syntax_issue
 0:5  - 0:5                          undefined_syntax
@@ -3344,10 +3360,10 @@ s/a\{\,\}/x/
 0:2  - 0:9                bre_branch
 0:2  - 0:9                  bre_expression
 0:2  - 0:9                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:9                      bre_dupl_symbol
+0:3  - 0:9                      quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:7                        issue: syntax_issue
 0:5  - 0:7                          undefined_syntax
@@ -3377,10 +3393,10 @@ s/a\{q\zq\}/x/
 0:2  - 0:11               bre_branch
 0:2  - 0:11                 bre_expression
 0:2  - 0:11                   simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:11                     bre_dupl_symbol
+0:3  - 0:11                     quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:6                        issue: syntax_issue
 0:5  - 0:6                          undefined_syntax
@@ -3398,7 +3414,7 @@ s/a\{q\zq\}/x/
 0:13 - 0:14             closing: delimiter `/`
 
 ==================
-An interval retains omitted minimum (BRE)
+An interval with only an upper bound retains its maximum (BRE)
 :language(posix_sed)
 :cst
 ==================
@@ -3416,14 +3432,11 @@ s/a\{,2\}/x/
 0:2  - 0:9                bre_branch
 0:2  - 0:9                  bre_expression
 0:2  - 0:9                    simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:9                      bre_dupl_symbol
+0:3  - 0:9                      quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
-0:5  - 0:5                        issue: syntax_issue
-0:5  - 0:5                          undefined_syntax
-0:5  - 0:5                            missing_interval_minimum
 0:5  - 0:6                        ","
 0:6  - 0:7                        maximum: duplication_count `2`
 0:7  - 0:9                        "\\}"
@@ -3451,10 +3464,10 @@ s/a\{q,2\}/x/
 0:2  - 0:10               bre_branch
 0:2  - 0:10                 bre_expression
 0:2  - 0:10                   simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:10                     bre_dupl_symbol
+0:3  - 0:10                     quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:6                        issue: syntax_issue
 0:5  - 0:6                          undefined_syntax
@@ -3486,10 +3499,10 @@ s/a\{1qq2,3zz4\}/x/
 0:2  - 0:16               bre_branch
 0:2  - 0:16                 bre_expression
 0:2  - 0:16                   simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:16                     bre_dupl_symbol
+0:3  - 0:16                     quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:6                        minimum: duplication_count `1`
 0:6  - 0:8                        issue: syntax_issue
@@ -3527,10 +3540,10 @@ s/a\{1,2,,3\}/x/
 0:2  - 0:13               bre_branch
 0:2  - 0:13                 bre_expression
 0:2  - 0:13                   simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:13                     bre_dupl_symbol
+0:3  - 0:13                     quantifier: bre_dupl_symbol
 0:3  - 0:5                        "\\{"
 0:5  - 0:6                        minimum: duplication_count `1`
 0:6  - 0:7                        ","
@@ -3570,10 +3583,10 @@ An interval preserves an extra separator and its count (BRE)
 0:1  - 0:11                 bre_branch
 0:1  - 0:11                   bre_expression
 0:1  - 0:11                     simple_bre
-0:1  - 0:2                        nondupl_bre
+0:1  - 0:2                        operand: nondupl_bre
 0:1  - 0:2                          one_char_or_coll_elem_bre
 0:1  - 0:2                            ordinary_character `a`
-0:2  - 0:11                       bre_dupl_symbol
+0:2  - 0:11                       quantifier: bre_dupl_symbol
 0:2  - 0:4                          "\\{"
 0:4  - 0:5                          minimum: duplication_count `1`
 0:5  - 0:6                          ","
@@ -3592,7 +3605,7 @@ An interval preserves an extra separator and its count (BRE)
 0:13 - 0:14         `\n`
 
 ==================
-An unmatched unmatched_interval_close remains a source leaf (BRE)
+An escaped closing brace outside a BRE interval is literal
 :language(posix_sed)
 :cst
 ==================
@@ -3611,10 +3624,9 @@ An unmatched unmatched_interval_close remains a source leaf (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
-0:1 - 0:3                         issue: syntax_issue
-0:1 - 0:3                           undefined_syntax
-0:1 - 0:3                             unmatched_interval_close `\\}`
+0:1 - 0:3                       operand: nondupl_bre
+0:1 - 0:3                         one_char_or_coll_elem_bre
+0:1 - 0:3                           sed_character_escape `\\}`
 0:3 - 0:4               closing: delimiter `/`
 0:4 - 0:5         function: function
 0:4 - 0:5           print_function
@@ -3623,7 +3635,7 @@ An unmatched unmatched_interval_close remains a source leaf (BRE)
 0:5 - 0:6         `\n`
 
 ==================
-A leading BRE interval retains its duplication structure (BRE)
+A leading BRE interval matches literal braces and digits
 :language(posix_sed)
 :cst
 ==================
@@ -3640,15 +3652,21 @@ s/\{2\}/x/
 0:1  - 0:2              opening: delimiter `/`
 0:2  - 0:7              expression: basic_reg_exp
 0:2  - 0:7                bre_branch
-0:2  - 0:7                  bre_expression
-0:2  - 0:7                    simple_bre
-0:2  - 0:7                      issue: syntax_issue
-0:2  - 0:7                        undefined_syntax
-0:2  - 0:7                          leading_duplication_symbol
-0:2  - 0:7                            operator: bre_dupl_symbol
-0:2  - 0:4                              "\\{"
-0:4  - 0:5                              minimum: duplication_count `2`
-0:5  - 0:7                              "\\}"
+0:2  - 0:4                  bre_expression
+0:2  - 0:4                    simple_bre
+0:2  - 0:4                      operand: nondupl_bre
+0:2  - 0:4                        one_char_or_coll_elem_bre
+0:2  - 0:4                          sed_character_escape `\\{`
+0:4  - 0:5                  bre_expression
+0:4  - 0:5                    simple_bre
+0:4  - 0:5                      operand: nondupl_bre
+0:4  - 0:5                        one_char_or_coll_elem_bre
+0:4  - 0:5                          ordinary_character `2`
+0:5  - 0:7                  bre_expression
+0:5  - 0:7                    simple_bre
+0:5  - 0:7                      operand: nondupl_bre
+0:5  - 0:7                        one_char_or_coll_elem_bre
+0:5  - 0:7                          sed_character_escape `\\}`
 0:7  - 0:8              middle: delimiter `/`
 0:8  - 0:9              replacement: replacement
 0:8  - 0:9                replacement_literal `x`
@@ -3657,7 +3675,7 @@ s/\{2\}/x/
 0:10 - 0:11         `\n`
 
 ==================
-Duplication symbols after a leading BRE interval retain their structure (BRE)
+A BRE interval after literal braces quantifies the closing brace
 :language(posix_sed)
 :cst
 ==================
@@ -3674,20 +3692,26 @@ s/\{2\}\{3\}*/x/
 0:1  - 0:2              opening: delimiter `/`
 0:2  - 0:13             expression: basic_reg_exp
 0:2  - 0:13               bre_branch
-0:2  - 0:13                 bre_expression
-0:2  - 0:13                   simple_bre
-0:2  - 0:7                      issue: syntax_issue
-0:2  - 0:7                        undefined_syntax
-0:2  - 0:7                          leading_duplication_symbol
-0:2  - 0:7                            operator: bre_dupl_symbol
-0:2  - 0:4                              "\\{"
-0:4  - 0:5                              minimum: duplication_count `2`
-0:5  - 0:7                              "\\}"
-0:7  - 0:12                     bre_dupl_symbol
+0:2  - 0:4                  bre_expression
+0:2  - 0:4                    simple_bre
+0:2  - 0:4                      operand: nondupl_bre
+0:2  - 0:4                        one_char_or_coll_elem_bre
+0:2  - 0:4                          sed_character_escape `\\{`
+0:4  - 0:5                  bre_expression
+0:4  - 0:5                    simple_bre
+0:4  - 0:5                      operand: nondupl_bre
+0:4  - 0:5                        one_char_or_coll_elem_bre
+0:4  - 0:5                          ordinary_character `2`
+0:5  - 0:13                 bre_expression
+0:5  - 0:13                   simple_bre
+0:5  - 0:7                      operand: nondupl_bre
+0:5  - 0:7                        one_char_or_coll_elem_bre
+0:5  - 0:7                          sed_character_escape `\\}`
+0:7  - 0:12                     quantifier: bre_dupl_symbol
 0:7  - 0:9                        "\\{"
-0:9  - 0:10                       minimum: duplication_count `3`
+0:9  - 0:10                       count: duplication_count `3`
 0:10 - 0:12                       "\\}"
-0:12 - 0:13                     bre_dupl_symbol
+0:12 - 0:13                     quantifier: bre_dupl_symbol
 0:12 - 0:13                       "*"
 0:13 - 0:14             middle: delimiter `/`
 0:14 - 0:15             replacement: replacement
@@ -3716,14 +3740,14 @@ s/a*\{2x\}/x/
 0:2  - 0:10               bre_branch
 0:2  - 0:10                 bre_expression
 0:2  - 0:10                   simple_bre
-0:2  - 0:3                      nondupl_bre
+0:2  - 0:3                      operand: nondupl_bre
 0:2  - 0:3                        one_char_or_coll_elem_bre
 0:2  - 0:3                          ordinary_character `a`
-0:3  - 0:4                      bre_dupl_symbol
+0:3  - 0:4                      quantifier: bre_dupl_symbol
 0:3  - 0:4                        "*"
-0:4  - 0:10                     bre_dupl_symbol
+0:4  - 0:10                     quantifier: bre_dupl_symbol
 0:4  - 0:6                        "\\{"
-0:6  - 0:7                        minimum: duplication_count `2`
+0:6  - 0:7                        count: duplication_count `2`
 0:7  - 0:8                        issue: syntax_issue
 0:7  - 0:8                          undefined_syntax
 0:7  - 0:8                            invalid_interval_character `x`
@@ -3855,9 +3879,9 @@ s/a{}/x/
 0:2 - 0:5             expression: extended_reg_exp
 0:2 - 0:5               ere_branch
 0:2 - 0:5                 ere_expression
-0:2 - 0:3                   one_char_or_coll_elem_ere
+0:2 - 0:3                   operand: one_char_or_coll_elem_ere
 0:2 - 0:3                     ordinary_character `a`
-0:3 - 0:5                   ere_dupl_symbol
+0:3 - 0:5                   quantifier: ere_dupl_symbol
 0:3 - 0:4                     "{"
 0:4 - 0:4                     issue: syntax_issue
 0:4 - 0:4                       undefined_syntax
@@ -3886,9 +3910,9 @@ s/a{\,}/x/
 0:2  - 0:7              expression: extended_reg_exp
 0:2  - 0:7                ere_branch
 0:2  - 0:7                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:7                    ere_dupl_symbol
+0:3  - 0:7                    quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
 0:4  - 0:6                      issue: syntax_issue
 0:4  - 0:6                        undefined_syntax
@@ -3917,9 +3941,9 @@ s/a{q\zq}/x/
 0:2  - 0:9              expression: extended_reg_exp
 0:2  - 0:9                ere_branch
 0:2  - 0:9                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:9                    ere_dupl_symbol
+0:3  - 0:9                    quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
 0:4  - 0:5                      issue: syntax_issue
 0:4  - 0:5                        undefined_syntax
@@ -3937,7 +3961,7 @@ s/a{q\zq}/x/
 0:11 - 0:12             closing: delimiter `/`
 
 ==================
-An interval retains omitted minimum (ERE)
+An interval with only an upper bound retains its maximum (ERE)
 :language(posix_sed_ere)
 :cst
 ==================
@@ -3954,13 +3978,10 @@ s/a{,2}/x/
 0:2  - 0:7              expression: extended_reg_exp
 0:2  - 0:7                ere_branch
 0:2  - 0:7                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:7                    ere_dupl_symbol
+0:3  - 0:7                    quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
-0:4  - 0:4                      issue: syntax_issue
-0:4  - 0:4                        undefined_syntax
-0:4  - 0:4                          missing_interval_minimum
 0:4  - 0:5                      ","
 0:5  - 0:6                      maximum: duplication_count `2`
 0:6  - 0:7                      "}"
@@ -3987,9 +4008,9 @@ s/a{q,2}/x/
 0:2  - 0:8              expression: extended_reg_exp
 0:2  - 0:8                ere_branch
 0:2  - 0:8                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:8                    ere_dupl_symbol
+0:3  - 0:8                    quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
 0:4  - 0:5                      issue: syntax_issue
 0:4  - 0:5                        undefined_syntax
@@ -4020,9 +4041,9 @@ s/a{1qq2,3zz4}/x/
 0:2  - 0:14             expression: extended_reg_exp
 0:2  - 0:14               ere_branch
 0:2  - 0:14                 ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:14                   ere_dupl_symbol
+0:3  - 0:14                   quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
 0:4  - 0:5                      minimum: duplication_count `1`
 0:5  - 0:7                      issue: syntax_issue
@@ -4059,9 +4080,9 @@ s/a{1,2,,3}/x/
 0:2  - 0:11             expression: extended_reg_exp
 0:2  - 0:11               ere_branch
 0:2  - 0:11                 ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:11                   ere_dupl_symbol
+0:3  - 0:11                   quantifier: ere_dupl_symbol
 0:3  - 0:4                      "{"
 0:4  - 0:5                      minimum: duplication_count `1`
 0:5  - 0:6                      ","
@@ -4099,11 +4120,11 @@ An unfinished interval at EOF retains its count (ERE)
 0:1 - 0:4               expression: extended_reg_exp
 0:1 - 0:4                 ere_branch
 0:1 - 0:4                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
-0:2 - 0:4                     ere_dupl_symbol
+0:2 - 0:4                     quantifier: ere_dupl_symbol
 0:2 - 0:3                       "{"
-0:3 - 0:4                       minimum: duplication_count `1`
+0:3 - 0:4                       count: duplication_count `1`
 0:4 - 0:4                       issue: syntax_issue
 0:4 - 0:4                         incomplete_syntax
 0:4 - 0:4                           missing_interval_close
@@ -4165,13 +4186,13 @@ s/a*{2x}/x/
 0:2  - 0:8              expression: extended_reg_exp
 0:2  - 0:8                ere_branch
 0:2  - 0:8                  ere_expression
-0:2  - 0:3                    one_char_or_coll_elem_ere
+0:2  - 0:3                    operand: one_char_or_coll_elem_ere
 0:2  - 0:3                      ordinary_character `a`
-0:3  - 0:4                    ere_dupl_symbol
+0:3  - 0:4                    quantifier: ere_dupl_symbol
 0:3  - 0:4                      "*"
-0:4  - 0:8                    ere_dupl_symbol
+0:4  - 0:8                    quantifier: ere_dupl_symbol
 0:4  - 0:5                      "{"
-0:5  - 0:6                      minimum: duplication_count `2`
+0:5  - 0:6                      count: duplication_count `2`
 0:6  - 0:7                      issue: syntax_issue
 0:6  - 0:7                        undefined_syntax
 0:6  - 0:7                          invalid_interval_character `x`
@@ -4203,18 +4224,18 @@ A bracket expression after a malformed interval remains outside it (BRE)
 0:1  - 0:11                 bre_branch
 0:1  - 0:5                    bre_expression
 0:1  - 0:5                      simple_bre
-0:1  - 0:2                        nondupl_bre
+0:1  - 0:2                        operand: nondupl_bre
 0:1  - 0:2                          one_char_or_coll_elem_bre
 0:1  - 0:2                            ordinary_character `a`
-0:2  - 0:5                        bre_dupl_symbol
+0:2  - 0:5                        quantifier: bre_dupl_symbol
 0:2  - 0:4                          "\\{"
-0:4  - 0:5                          minimum: duplication_count `1`
+0:4  - 0:5                          count: duplication_count `1`
 0:5  - 0:5                          issue: syntax_issue
 0:5  - 0:5                            undefined_syntax
 0:5  - 0:5                              missing_interval_close
 0:5  - 0:9                    bre_expression
 0:5  - 0:9                      simple_bre
-0:5  - 0:9                        nondupl_bre
+0:5  - 0:9                        operand: nondupl_bre
 0:5  - 0:9                          one_char_or_coll_elem_bre
 0:5  - 0:9                            bracket_expression
 0:5  - 0:6                              "["
@@ -4232,10 +4253,9 @@ A bracket expression after a malformed interval remains outside it (BRE)
 0:8  - 0:9                              "]"
 0:9  - 0:11                   bre_expression
 0:9  - 0:11                     simple_bre
-0:9  - 0:11                       nondupl_bre
-0:9  - 0:11                         issue: syntax_issue
-0:9  - 0:11                           undefined_syntax
-0:9  - 0:11                             unmatched_interval_close `\\}`
+0:9  - 0:11                       operand: nondupl_bre
+0:9  - 0:11                         one_char_or_coll_elem_bre
+0:9  - 0:11                           sed_character_escape `\\}`
 0:11 - 0:12               closing: delimiter `/`
 0:12 - 0:13         function: function
 0:12 - 0:13           print_function
@@ -4262,16 +4282,16 @@ A bracket expression after a malformed interval remains outside it (ERE)
 0:1  - 0:9                expression: extended_reg_exp
 0:1  - 0:9                  ere_branch
 0:1  - 0:4                    ere_expression
-0:1  - 0:2                      one_char_or_coll_elem_ere
+0:1  - 0:2                      operand: one_char_or_coll_elem_ere
 0:1  - 0:2                        ordinary_character `a`
-0:2  - 0:4                      ere_dupl_symbol
+0:2  - 0:4                      quantifier: ere_dupl_symbol
 0:2  - 0:3                        "{"
-0:3  - 0:4                        minimum: duplication_count `1`
+0:3  - 0:4                        count: duplication_count `1`
 0:4  - 0:4                        issue: syntax_issue
 0:4  - 0:4                          undefined_syntax
 0:4  - 0:4                            missing_interval_close
 0:4  - 0:8                    ere_expression
-0:4  - 0:8                      one_char_or_coll_elem_ere
+0:4  - 0:8                      operand: one_char_or_coll_elem_ere
 0:4  - 0:8                        bracket_expression
 0:4  - 0:5                          "["
 0:5  - 0:7                          matching_list
@@ -4287,7 +4307,7 @@ A bracket expression after a malformed interval remains outside it (ERE)
 0:6  - 0:7                                      collating_element_single `c`
 0:7  - 0:8                          "]"
 0:8  - 0:9                    ere_expression
-0:8  - 0:9                      one_char_or_coll_elem_ere
+0:8  - 0:9                      operand: one_char_or_coll_elem_ere
 0:8  - 0:9                        ordinary_character `}`
 0:9  - 0:10               closing: delimiter `/`
 0:10 - 0:11         function: function
@@ -4401,11 +4421,11 @@ A numeric escape retains source inside its duplication owner (BRE)
 0:1 - 0:6                 bre_branch
 0:1 - 0:6                   bre_expression
 0:1 - 0:6                     simple_bre
-0:1 - 0:2                       nondupl_bre
+0:1 - 0:2                       operand: nondupl_bre
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           ordinary_character `a`
-0:2 - 0:6                       bre_dupl_symbol
-0:2 - 0:6                         sed_character_escape `\\x2a`
+0:2 - 0:6                       quantifier: bre_dupl_symbol
+0:2 - 0:6                         operator: sed_character_escape `\\x2a`
 0:6 - 0:7               closing: delimiter `/`
 0:7 - 0:8         function: function
 0:7 - 0:8           print_function
@@ -4429,10 +4449,10 @@ A numeric escape retains source inside its duplication owner (ERE)
 0:1 - 0:6               expression: extended_reg_exp
 0:1 - 0:6                 ere_branch
 0:1 - 0:6                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
-0:2 - 0:6                     ere_dupl_symbol
-0:2 - 0:6                       sed_character_escape `\\x2a`
+0:2 - 0:6                     quantifier: ere_dupl_symbol
+0:2 - 0:6                       operator: sed_character_escape `\\x2a`
 0:6 - 0:7               closing: delimiter `/`
 0:7 - 0:8         function: function
 0:7 - 0:8           print_function
@@ -4675,12 +4695,12 @@ A final backslash retains its incomplete regular expression escape (BRE)
 0:1 - 0:3                 bre_branch
 0:1 - 0:2                   bre_expression
 0:1 - 0:2                     simple_bre
-0:1 - 0:2                       nondupl_bre
+0:1 - 0:2                       operand: nondupl_bre
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           ordinary_character `a`
 0:2 - 0:3                   bre_expression
 0:2 - 0:3                     simple_bre
-0:2 - 0:3                       nondupl_bre
+0:2 - 0:3                       operand: nondupl_bre
 0:2 - 0:3                         one_char_or_coll_elem_bre
 0:2 - 0:3                           issue: syntax_issue
 0:2 - 0:3                             incomplete_syntax
@@ -4710,10 +4730,10 @@ A final backslash retains its incomplete regular expression escape (ERE)
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:3                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:3                   ere_expression
-0:2 - 0:3                     one_char_or_coll_elem_ere
+0:2 - 0:3                     operand: one_char_or_coll_elem_ere
 0:2 - 0:3                       issue: syntax_issue
 0:2 - 0:3                         incomplete_syntax
 0:2 - 0:3                           incomplete_regular_expression_escape `\\`
@@ -4743,14 +4763,14 @@ Regex NUL runs separate escaped and unescaped bytes (BRE)
 0:1 - 0:5                 bre_branch
 0:1 - 0:3                   bre_expression
 0:1 - 0:3                     simple_bre
-0:1 - 0:3                       nondupl_bre
+0:1 - 0:3                       operand: nondupl_bre
 0:1 - 0:3                         one_char_or_coll_elem_bre
 0:2 - 0:3                           issue: syntax_issue
 0:2 - 0:3                             invalid_syntax
 0:2 - 0:3                               invalid_regular_expression_character `\0`
 0:3 - 0:5                   bre_expression
 0:3 - 0:5                     simple_bre
-0:3 - 0:5                       nondupl_bre
+0:3 - 0:5                       operand: nondupl_bre
 0:3 - 0:5                         one_char_or_coll_elem_bre
 0:3 - 0:5                           issue: syntax_issue
 0:3 - 0:5                             invalid_syntax
@@ -4778,12 +4798,12 @@ Regex NUL runs separate escaped and unescaped bytes (ERE)
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:3                   ere_expression
-0:1 - 0:3                     one_char_or_coll_elem_ere
+0:1 - 0:3                     operand: one_char_or_coll_elem_ere
 0:2 - 0:3                       issue: syntax_issue
 0:2 - 0:3                         invalid_syntax
 0:2 - 0:3                           invalid_regular_expression_character `\0`
 0:3 - 0:5                   ere_expression
-0:3 - 0:5                     one_char_or_coll_elem_ere
+0:3 - 0:5                     operand: one_char_or_coll_elem_ere
 0:3 - 0:5                       issue: syntax_issue
 0:3 - 0:5                         invalid_syntax
 0:3 - 0:5                           invalid_regular_expression_character `\0\0`
@@ -4812,7 +4832,7 @@ An omitted leading ERE alternative has no branch (ERE)
 0:1 - 0:2                 "|"
 0:2 - 0:3                 ere_branch
 0:2 - 0:3                   ere_expression
-0:2 - 0:3                     one_char_or_coll_elem_ere
+0:2 - 0:3                     operand: one_char_or_coll_elem_ere
 0:2 - 0:3                       ordinary_character `a`
 0:3 - 0:4               closing: delimiter `/`
 0:4 - 0:5         function: function
@@ -4840,7 +4860,7 @@ An omitted trailing ERE alternative has no branch (ERE)
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:2                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:3                 "|"
 0:3 - 0:4               closing: delimiter `/`
@@ -4893,7 +4913,7 @@ An empty trailing alternative has no invented branch (ERE)
 0:1 - 0:3               expression: extended_reg_exp
 0:1 - 0:2                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:3                 "|"
 0:3 - 0:4               closing: delimiter `/`
@@ -4920,7 +4940,7 @@ An empty leading alternative has no invented branch (ERE)
 0:1 - 0:2                 "|"
 0:2 - 0:3                 ere_branch
 0:2 - 0:3                   ere_expression
-0:2 - 0:3                     one_char_or_coll_elem_ere
+0:2 - 0:3                     operand: one_char_or_coll_elem_ere
 0:2 - 0:3                       ordinary_character `a`
 0:3 - 0:4               closing: delimiter `/`
 0:4 - 0:5         function: function
@@ -4946,16 +4966,16 @@ An empty middle alternative has no invented branch (ERE)
 0:1 - 0:7                 ere_branch
 0:1 - 0:7                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:6                     expression: extended_reg_exp
+0:2 - 0:6                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                       "|"
 0:4 - 0:5                       "|"
 0:5 - 0:6                       ere_branch
 0:5 - 0:6                         ere_expression
-0:5 - 0:6                           one_char_or_coll_elem_ere
+0:5 - 0:6                           operand: one_char_or_coll_elem_ere
 0:5 - 0:6                             ordinary_character `b`
 0:6 - 0:7                     ")"
 0:7 - 0:8               closing: delimiter `/`

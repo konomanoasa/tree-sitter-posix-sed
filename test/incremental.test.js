@@ -11,10 +11,19 @@ import {
 import {
   applyEdits,
   assertIncrementalContract,
-  lexedTokensAfterEdits,
   parse,
   parseSuccessfully,
+  runParse,
 } from "./support/parser.js";
+
+function relexedTokens(scope, source, edits) {
+  const result = runParse(scope, source, ["--quiet", "--debug=normal"], edits);
+  const start = result.stderr.lastIndexOf("parse_after_edit\n");
+  assert.notEqual(start, -1, "parser logged no incremental parse");
+  const lexed = result.stderr.slice(start).match(/^lexed_lookahead /gm);
+  assert.ok(lexed, "parser logged no lexed token");
+  return lexed.length;
+}
 
 const fuzzSeed = 1n;
 const historiesPerInput = 2;
@@ -227,32 +236,32 @@ const reuseCases = [
   {
     name: "an empty line inserted between print commands",
     leadingLines: leadingCommandCount,
-    removed: "",
-    inserted: "\n",
+    remove: "",
+    insert: "\n",
   },
   {
     name: "a substitute command inserted between print commands",
     leadingLines: leadingCommandCount,
-    removed: "",
-    inserted: "s/a/b/\n",
+    remove: "",
+    insert: "s/a/b/\n",
   },
   {
     name: "a substitute command deleted between print commands",
     leadingLines: leadingCommandCount,
-    removed: "s/a/b/\n",
-    inserted: "",
+    remove: "s/a/b/\n",
+    insert: "",
   },
   {
     name: "#n inserted before print commands",
     leadingLines: 0,
-    removed: "",
-    inserted: "#n\n",
+    remove: "",
+    insert: "#n\n",
   },
   {
     name: "#n deleted before print commands",
     leadingLines: 0,
-    removed: "#n\n",
-    inserted: "",
+    remove: "#n\n",
+    insert: "",
   },
 ];
 
@@ -261,14 +270,14 @@ for (const grammar of grammars) {
     test(`${grammar.name}: ${testCase.name} re-lexes no following command`, () => {
       const leading = printLine.repeat(testCase.leadingLines);
       const counts = followingLineCounts.map((lines) =>
-        lexedTokensAfterEdits(
+        relexedTokens(
           grammar.scope,
-          leading + testCase.removed + printLine.repeat(lines),
+          leading + testCase.remove + printLine.repeat(lines),
           [
             {
               byte: leading.length,
-              deleteBytes: testCase.removed.length,
-              insert: testCase.inserted,
+              deleteBytes: testCase.remove.length,
+              insert: testCase.insert,
             },
           ],
         ),
@@ -606,7 +615,7 @@ const explicitConvergenceCases = [
     ],
   },
   {
-    name: "unmatched BRE interval close",
+    name: "an escaped BRE closing brace becomes literal outside an interval",
     scope: "source.posix_sed",
     source: "/\\}/p\n",
     histories: [
@@ -614,6 +623,17 @@ const explicitConvergenceCases = [
       {
         source: "/a\\{1\\}/p\n",
         edits: [{ byte: 1, deleteBytes: 4, insert: "" }],
+      },
+    ],
+  },
+  {
+    name: "deleting the BRE operand makes the escaped braces literal",
+    scope: "source.posix_sed",
+    source: "/\\{1\\}/p",
+    histories: [
+      {
+        source: "/a\\{1\\}/p",
+        edits: [{ byte: 1, deleteBytes: 1, insert: "" }],
       },
     ],
   },
@@ -878,6 +898,22 @@ for (const testCase of explicitConvergenceCases) {
 for (const grammar of grammars) {
   test(`${grammar.name}: editing encoded characters updates regex roles and host boundaries`, () => {
     for (const { source, edit } of [
+      {
+        source: String.raw`s1a\x4\1b1X1`,
+        edit: { byte: 7, deleteBytes: 1, insert: "q" },
+      },
+      {
+        source: String.raw`sA\x2\AbAXA`,
+        edit: { byte: 6, deleteBytes: 1, insert: "q" },
+      },
+      {
+        source: String.raw`s1a1\x4\1b1`,
+        edit: { byte: 6, deleteBytes: 0, insert: "0" },
+      },
+      {
+        source: String.raw`y1\x4\11\x5\11`,
+        edit: { byte: 12, deleteBytes: 1, insert: "q" },
+      },
       {
         source: String.raw`/a\x2a/p`,
         edit: { byte: 4, deleteBytes: 2, insert: "5b" },

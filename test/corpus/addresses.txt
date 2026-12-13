@@ -152,8 +152,9 @@ $ q
     (command_separator)))
 
 ==================
-Classifies blanks after address negation
+Blanks after negation violate the application requirement
 :language(posix_sed)
+:language(posix_sed_ere)
 ==================
 1! p
 
@@ -168,7 +169,7 @@ Classifies blanks after address negation
       (negation
         (negation_operator)
         (syntax_issue
-          (unspecified_syntax
+          (nonconforming_syntax
             (blanks_after_negation
               (blank)))))
       (function
@@ -310,7 +311,7 @@ Owns a duplicate negation operator after a blank
       (negation
         (negation_operator)
         (syntax_issue
-          (unspecified_syntax
+          (nonconforming_syntax
             (blanks_after_negation
               (blank))))
         (syntax_issue
@@ -344,7 +345,7 @@ Owns repeated negation operators before a blank
             (duplicate_negation
               (negation_operator))))
         (syntax_issue
-          (unspecified_syntax
+          (nonconforming_syntax
             (blanks_after_negation
               (blank)))))
       (function
@@ -1288,12 +1289,12 @@ An adjacent context address remains excess before quit (BRE)
 0:2 - 0:4                       bre_branch
 0:2 - 0:3                         bre_expression
 0:2 - 0:3                           simple_bre
-0:2 - 0:3                             nondupl_bre
+0:2 - 0:3                             operand: nondupl_bre
 0:2 - 0:3                               one_char_or_coll_elem_bre
 0:2 - 0:3                                 ordinary_character `a`
 0:3 - 0:4                         bre_expression
 0:3 - 0:4                           simple_bre
-0:3 - 0:4                             nondupl_bre
+0:3 - 0:4                             operand: nondupl_bre
 0:3 - 0:4                               one_char_or_coll_elem_bre
 0:3 - 0:4                                 ordinary_character `b`
 0:4 - 0:5                     closing: delimiter `/`
@@ -1330,10 +1331,10 @@ An adjacent context address remains excess before quit (ERE)
 0:2 - 0:4                     expression: extended_reg_exp
 0:2 - 0:4                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                         ere_expression
-0:3 - 0:4                           one_char_or_coll_elem_ere
+0:3 - 0:4                           operand: one_char_or_coll_elem_ere
 0:3 - 0:4                             ordinary_character `b`
 0:4 - 0:5                     closing: delimiter `/`
 0:5 - 0:6         function: function
@@ -1391,7 +1392,7 @@ Negation blank runs retain their own source leaf
 0:0 - 0:3         negation: negation
 0:0 - 0:1           operator: negation_operator `!`
 0:1 - 0:3           issue: syntax_issue
-0:1 - 0:3             unspecified_syntax
+0:1 - 0:3             nonconforming_syntax
 0:1 - 0:3               blanks_after_negation
 0:1 - 0:3                 blank ` \t`
 0:3 - 0:4         function: function

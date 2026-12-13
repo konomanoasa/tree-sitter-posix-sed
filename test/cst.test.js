@@ -10,16 +10,51 @@ import {
   nodeRange,
   parseCst,
   publicNodes,
+  sourceEndPoint,
   topLevelEditingCommands,
 } from "./support/cst.js";
 import {
   applyEdits,
   assertIncrementalContract,
   parse,
-  parseCstWithin,
   parseSuccessfully,
-  parseSummary,
+  runParse,
 } from "./support/parser.js";
+
+const summaryTimeoutMicros = 10_000_000;
+
+function parseSummary(scope, source, timeoutMicros = summaryTimeoutMicros) {
+  const result = runParse(scope, source, [
+    "--quiet",
+    "--json-summary",
+    "--timeout",
+    String(timeoutMicros),
+  ]);
+  const start = result.stdout.indexOf("{\n");
+  assert.notEqual(start, -1, "parser produced no summary");
+  const { parse_summaries: summaries } = JSON.parse(result.stdout.slice(start));
+  assert.equal(summaries?.length, 1, "parser produced no complete root");
+  const summary = summaries[0];
+  assert.equal(
+    `${summary.end.row}:${summary.end.column}`,
+    sourceEndPoint(source),
+    "root must reach the source end",
+  );
+  assert.equal(
+    summary.bytes,
+    Buffer.byteLength(source),
+    "parser omitted source bytes",
+  );
+  return summary;
+}
+
+function parseCstWithin(scope, source, timeoutMs, context) {
+  const result = runParse(scope, source, ["--cst"], [], {
+    stdio: ["ignore", "ignore", "pipe"],
+    timeout: timeoutMs,
+  });
+  assert.equal(result.status, 0, `${context}\n${result.stderr}`);
+}
 
 function parseCorpus(text) {
   const sections = text.split("==================\n");
@@ -286,21 +321,20 @@ function checkSourceChildren(nodeTypes, grammar, displayPath) {
     ["blanks_after_negation", "blank"],
     ["blanks_around_address_separator", "blank"],
   ];
-  for (const reason of [
-    "unmatched_interval_close",
-    "unmatched_subexpression_close",
-  ]) {
-    if (grammar.name === "posix_sed") {
-      const node = namedNode(nodeTypes, reason, displayPath);
-      assert.equal(node.children, undefined);
-      assert.deepEqual(node.fields, {});
-    } else {
-      assert.ok(
-        !nodeTypes.some((node) => node.named && node.type === reason),
-        `${displayPath}: ${reason} must remain BRE-only`,
-      );
-    }
+  const bre = grammar.name === "posix_sed";
+  const closer = "unmatched_subexpression_close";
+  if (bre) {
+    const node = namedNode(nodeTypes, closer, displayPath);
+    assert.equal(node.children, undefined);
+    assert.deepEqual(node.fields, {});
+  } else {
+    namedNode(nodeTypes, "leading_duplication_symbol", displayPath);
   }
+  const absent = bre ? "leading_duplication_symbol" : closer;
+  assert.ok(
+    !nodeTypes.some((node) => node.named && node.type === absent),
+    `${displayPath}: unexpected ${absent}`,
+  );
   for (const [reason, child] of expectedChildren) {
     const node = namedNode(nodeTypes, reason, displayPath);
     assert.deepEqual(
@@ -865,28 +899,28 @@ for (const grammar of grammars) {
     { name: "comment", prefix: "# ab", suffix: "cd\n", owner: "comment" },
     { name: "text", prefix: "a\\\nab", suffix: "cd\n", owner: "text" },
     {
-      name: "before minimum",
+      name: "before count",
       prefix: `/a${opening}`,
       suffix: `1${closing}/p\n`,
       owner: duplicationOwner,
-      counts: [["minimum", "1"]],
+      counts: [["count", "1"]],
     },
     {
-      name: "within minimum",
+      name: "within count",
       prefix: `/a${opening}1`,
       suffix: `2${closing}/p\n`,
       owner: duplicationOwner,
       counts: [
-        ["minimum", "1"],
-        ["minimum", "2"],
+        ["count", "1"],
+        ["count", "2"],
       ],
     },
     {
-      name: "after minimum",
+      name: "after count",
       prefix: `/a${opening}1`,
       suffix: `${closing}/p\n`,
       owner: duplicationOwner,
-      counts: [["minimum", "1"]],
+      counts: [["count", "1"]],
     },
     {
       name: "before maximum",

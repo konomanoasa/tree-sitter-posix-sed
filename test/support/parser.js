@@ -4,16 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before } from "node:test";
 import { createTreeSitter } from "../../scripts/tree-sitter.js";
-import {
-  issueSignatures,
-  parseCst,
-  publicNodes,
-  sourceEndPoint,
-} from "./cst.js";
+import { issueSignatures, parseCst, publicNodes } from "./cst.js";
 
-const parserTimeoutMs = 60_000;
-const parserOutputLimitBytes = 16 * 1024 * 1024;
-const summaryTimeoutMicros = 10_000_000;
+const commandTimeoutMs = 60_000;
+const cstOutputLimitBytes = 16 * 1024 * 1024;
 
 let temporaryDirectory;
 
@@ -74,8 +68,7 @@ function formatEdit({ byte, deleteBytes, insert }) {
   return `${byte} ${deleteBytes} ${insert}`;
 }
 
-// Replay edit prefixes because the CLI returns only the final CST.
-function parse(scope, source, edits = []) {
+function runParse(scope, source, args, edits = [], options = {}) {
   const sourcePath = join(temporaryDirectory, `fixture-${fixtureNumber}.sed`);
   fixtureNumber += 1;
   writeFileSync(sourcePath, source);
@@ -86,23 +79,27 @@ function parse(scope, source, edits = []) {
       "utf8",
       "--scope",
       scope,
-      "--cst",
+      ...args,
       sourcePath,
       ...(edits.length === 0 ? [] : ["--edits", ...edits.map(formatEdit)]),
     ],
     {
       encoding: "utf8",
-      maxBuffer: parserOutputLimitBytes,
-      timeout: parserTimeoutMs,
+      maxBuffer: cstOutputLimitBytes,
+      timeout: commandTimeoutMs,
+      ...options,
     },
   );
-  if (result.error) {
-    throw result.error;
-  }
+  assert.ifError(result.error);
   assert.ok(
     result.status === 0 || result.status === 1,
-    result.stdout + result.stderr,
+    (result.stdout ?? "") + result.stderr,
   );
+  return result;
+}
+
+function parse(scope, source, edits = []) {
+  const result = runParse(scope, source, ["--cst"], edits);
   result.nodes = parseCst(result.stdout, applyEdits(source, edits));
   return result;
 }
@@ -136,99 +133,10 @@ function assertIncrementalContract(fresh, incremental, context) {
   }
 }
 
-function parseSummary(scope, source, timeoutMicros = summaryTimeoutMicros) {
-  const sourcePath = join(temporaryDirectory, `summary-${fixtureNumber++}.sed`);
-  writeFileSync(sourcePath, source);
-  const result = treeSitter.run(
-    [
-      "parse",
-      "--encoding",
-      "utf8",
-      "--scope",
-      scope,
-      "--quiet",
-      "--json-summary",
-      "--timeout",
-      String(timeoutMicros),
-      sourcePath,
-    ],
-    { encoding: "utf8", timeout: parserTimeoutMs },
-  );
-  assert.ifError(result.error);
-  assert.ok(
-    result.status === 0 || result.status === 1,
-    result.stdout + result.stderr,
-  );
-  const start = result.stdout.indexOf("{\n");
-  assert.notEqual(start, -1, "parser produced no summary");
-  const { parse_summaries: summaries } = JSON.parse(result.stdout.slice(start));
-  assert.equal(summaries?.length, 1, "parser produced no complete root");
-  const summary = summaries[0];
-  assert.equal(
-    `${summary.end.row}:${summary.end.column}`,
-    sourceEndPoint(source),
-    "root must reach the source end",
-  );
-  assert.equal(
-    summary.bytes,
-    Buffer.byteLength(source),
-    "parser omitted source bytes",
-  );
-  return summary;
-}
-
-function lexedTokensAfterEdits(scope, source, edits) {
-  const sourcePath = join(temporaryDirectory, `log-${fixtureNumber++}.sed`);
-  writeFileSync(sourcePath, source);
-  const result = treeSitter.run(
-    [
-      "parse",
-      "--encoding",
-      "utf8",
-      "--scope",
-      scope,
-      "--quiet",
-      "--debug=normal",
-      sourcePath,
-      "--edits",
-      ...edits.map(formatEdit),
-    ],
-    {
-      encoding: "utf8",
-      maxBuffer: parserOutputLimitBytes,
-      timeout: parserTimeoutMs,
-    },
-  );
-  assert.ifError(result.error);
-  assert.ok(result.status === 0 || result.status === 1, result.stderr);
-  const start = result.stderr.lastIndexOf("parse_after_edit\n");
-  assert.notEqual(start, -1, "parser logged no incremental parse");
-  const lexed = result.stderr.slice(start).match(/^lexed_lookahead /gm);
-  assert.ok(lexed, "parser logged no lexed token");
-  return lexed.length;
-}
-
-function parseCstWithin(scope, source, timeoutMs, context) {
-  const sourcePath = join(temporaryDirectory, `cst-${fixtureNumber++}.sed`);
-  writeFileSync(sourcePath, source);
-  const result = treeSitter.run(
-    ["parse", "--encoding", "utf8", "--scope", scope, "--cst", sourcePath],
-    {
-      encoding: "utf8",
-      stdio: ["ignore", "ignore", "pipe"],
-      timeout: timeoutMs,
-    },
-  );
-  assert.equal(result.error, undefined, context);
-  assert.equal(result.status, 0, `${context}\n${result.stderr}`);
-}
-
 export {
   applyEdits,
   assertIncrementalContract,
-  lexedTokensAfterEdits,
   parse,
-  parseCstWithin,
   parseSuccessfully,
-  parseSummary,
+  runParse,
 };

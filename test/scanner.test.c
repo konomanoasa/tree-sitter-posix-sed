@@ -261,7 +261,7 @@ static void test_bracket_content_serialization_round_trip(void) {
 static void test_delimiter_search_serialization_round_trip(void) {
   for (
     enum RegexSourceBracket bracket = REGEX_SOURCE_OUTSIDE;
-    bracket <= REGEX_SOURCE_AFTER_OPEN;
+    bracket <= REGEX_SOURCE_AFTER_MARKER_ELEMENT;
     bracket++
   ) {
     for (
@@ -752,6 +752,43 @@ static void test_regex_closers_at_source_boundaries(void) {
   }
 }
 
+static void test_numeric_escape_lookahead_preserves_interval_marks(void) {
+  ScannerState state = {
+    .delimiter = '5',
+    .mode = MODE_SUBSTITUTE_PATTERN,
+    .regex_position = REGEX_AFTER_ATOM,
+    .regex_in_interval = true,
+  };
+  ScannerState initial = state;
+  MockLexer mock = make_mock_lexer("\\d49\\x3\\55");
+  bool valid_symbols[ERROR_SENTINEL + 1] = {
+    [REGEX_NUMERIC_START] = true,
+    [REGEX_MISSING_INTERVAL_CLOSE] = true,
+    [REGEX_ENCODED_DUP_COUNT] = true,
+  };
+
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == REGEX_NUMERIC_START);
+  assert(mock.mark == 0 && mock.offset == 5);
+  assert_same_state(&initial, &state);
+
+  mock_resume_at_token_end(&mock);
+  valid_symbols[REGEX_NUMERIC_START] = false;
+  valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = false;
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == REGEX_ENCODED_DUP_COUNT);
+  assert(mock.mark == 4 && mock.offset == 5);
+  assert_same_state(&initial, &state);
+
+  mock_resume_at_token_end(&mock);
+  valid_symbols[REGEX_NUMERIC_START] = true;
+  valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = true;
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == REGEX_ENCODED_DUP_COUNT);
+  assert(mock.mark == 9 && mock.offset == 9);
+  assert_same_state(&initial, &state);
+}
+
 static void test_empty_group_only_requires_a_closer(void) {
   ScannerState state = {
     .delimiter = ')',
@@ -813,10 +850,12 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
     TSSymbol expected;
     size_t expected_mark;
   } cases[] = {
-    {"\\", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
+    {"\\", '/', false, REGEX_INCOMPLETE_INTERVAL_MINIMUM, 0},
     {"\\", '/', true, REGEX_INCOMPLETE_INTERVAL_CLOSE, 1},
-    {"\\", '}', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
+    {"\\", '}', false, REGEX_INCOMPLETE_INTERVAL_MINIMUM, 0},
     {"\\", '}', true, REGEX_INCOMPLETE_INTERVAL_CLOSE, 1},
+    {"\\x5c", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
+    {"\\\n", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
     {"\\\n", '/', true, REGEX_INVALID_INTERVAL_CLOSE, 1},
     {"\\}", '/', true, REGEX_INTERVAL_CLOSE, 2},
     {"\\}", '/', false, REGEX_MISSING_INTERVAL_MINIMUM, 0},
@@ -835,6 +874,8 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
     valid_symbols[REGEX_DUP_COUNT] = !cases[index].has_minimum;
     valid_symbols[REGEX_INTERVAL_CLOSE] = cases[index].has_minimum;
     valid_symbols[REGEX_MISSING_INTERVAL_MINIMUM] = !cases[index].has_minimum;
+    valid_symbols[REGEX_INCOMPLETE_INTERVAL_MINIMUM] =
+      !cases[index].has_minimum;
     valid_symbols[REGEX_INCOMPLETE_INTERVAL_CLOSE] = true;
     valid_symbols[REGEX_INVALID_INTERVAL_CLOSE] = true;
 
@@ -874,6 +915,7 @@ int main(void) {
   test_bracket_term_delimiter_leaf_ranges();
   test_bracket_term_payload_owns_embedded_closing_brackets();
   test_regex_closers_at_source_boundaries();
+  test_numeric_escape_lookahead_preserves_interval_marks();
   test_empty_group_only_requires_a_closer();
   test_brace_leading_blanks_require_a_closer();
 #if !SED_REGEX_EXTENDED

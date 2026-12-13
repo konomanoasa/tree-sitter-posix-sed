@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { grammars } from "../scripts/tree-sitter.js";
 import {
   assertNoNodes,
-  directDelimiterLeafLines,
   issuePaths,
   issueSignatures,
   nodeRange,
@@ -17,6 +16,16 @@ import {
   parse,
   parseSuccessfully,
 } from "./support/parser.js";
+
+function directDelimiterLeafLines(nodes, ownerType) {
+  const owner = nodes.findIndex(({ kind }) => kind === ownerType);
+  assert.notEqual(owner, -1, `missing ${ownerType}`);
+  return nodes
+    .filter(({ parent, kind }) => parent === owner && kind.startsWith('"'))
+    .map(
+      ({ start, end, kind }) => `${start.join(":")} - ${end.join(":")} ${kind}`,
+    );
+}
 
 const verbOperands = {
   "{": "p;}",
@@ -97,7 +106,7 @@ for (const grammar of grammars) {
   test(`${grammar.name}: expanded and residual backslashes are incomplete only at EOF`, () => {
     for (const { prefix, delimiter, start } of [
       { prefix: "s/a\\x5c", delimiter: "/", start: 3 },
-      { prefix: "sc\\c\\", delimiter: "c", start: 4 },
+      { prefix: "s/\\c\\\\\\", delimiter: "/", start: 6 },
     ]) {
       const end = prefix.length;
       const range = `[0, ${start}] - [0, ${end}]`;
@@ -341,6 +350,78 @@ for (const grammar of grammars) {
     }
   });
 
+  test(`${grammar.name}: a comma permits both interval bounds to be omitted`, () => {
+    const [opening, closing] =
+      grammar.name === "posix_sed" ? ["\\{", "\\}"] : ["{", "}"];
+    const prefix = `/a${opening}`;
+    const empty = `${prefix}${closing}/p`;
+    const unbounded = `${prefix},${closing}/p`;
+    const missing = parseSuccessfully(grammar.scope, empty);
+    const complete = parseSuccessfully(grammar.scope, unbounded);
+    assert.deepEqual(issuePaths(missing.nodes), [
+      "undefined_syntax/missing_interval_minimum",
+    ]);
+    assert.deepEqual(issuePaths(complete.nodes), []);
+    assertNoNodes(complete.nodes, "duplication_count");
+    assertIncrementalContract(
+      complete,
+      parseSuccessfully(grammar.scope, empty, [
+        { byte: prefix.length, deleteBytes: 0, insert: "," },
+      ]),
+      unbounded,
+    );
+    assertIncrementalContract(
+      missing,
+      parseSuccessfully(grammar.scope, unbounded, [
+        { byte: prefix.length, deleteBytes: 1, insert: "" },
+      ]),
+      empty,
+    );
+  });
+
+  test(`${grammar.name}: editing hyphen runs regroups ranges and class endpoints`, () => {
+    for (const { source, issues } of [
+      { source: "/[a-b---c-d]/p", issues: [] },
+      { source: "/[[:alpha:]---c]/p", issues: [] },
+      { source: "/[a---[:alpha:]]/p", issues: [] },
+      {
+        source: "/[a----[:alpha:]]/p",
+        issues: ["undefined_syntax/character_class_range_end"],
+      },
+      { source: "/[a-----[:alpha:]]/p", issues: [] },
+      { source: "/[a------[=c=]]/p", issues: [] },
+      {
+        source: "/[a-------[=c=]]/p",
+        issues: ["unspecified_syntax/equivalence_class_range_end"],
+      },
+      {
+        source: "/[a----c-d]/p",
+        issues: ["undefined_syntax/shared_range_endpoint"],
+      },
+      { source: "/[a----]/p", issues: [] },
+    ]) {
+      const fresh = parseSuccessfully(grammar.scope, source);
+      assert.deepEqual(issuePaths(fresh.nodes), issues, source);
+      const start = source.indexOf("---");
+      assert.notEqual(start, -1);
+      const byte = start + 2;
+      for (const [remove, insert] of [
+        ["", "-"],
+        ["-", ""],
+      ]) {
+        const initial =
+          source.slice(0, byte) + remove + source.slice(byte + insert.length);
+        assertIncrementalContract(
+          fresh,
+          parseSuccessfully(grammar.scope, initial, [
+            { byte, deleteBytes: remove.length, insert },
+          ]),
+          `${initial} to ${source}`,
+        );
+      }
+    }
+  });
+
   test(`${grammar.name}: delimiter escapes keep interval roles and source leaves`, () => {
     const [opening, closing] =
       grammar.name === "posix_sed" ? ["\\{", "\\}"] : ["{", "}"];
@@ -387,7 +468,7 @@ for (const grammar of grammars) {
           [null, "escaped_delimiter", 0, 2],
           ["maximum", "duplication_count", 2, 3],
         ],
-        issues: [{ reason: "missing_interval_minimum", first: 0, last: 0 }],
+        issues: [],
       },
     ];
     for (const { delimiter, body, pieces, issues } of cases) {
@@ -457,11 +538,16 @@ for (const grammar of grammars) {
   });
 }
 
-test("posix_sed_ere: a trailing interval escape waits only for a usable delimiter at EOF", () => {
+test("posix_sed_ere: a trailing interval backslash can start a numeric or delimiter escape at EOF", () => {
   for (const { source, suffix, range } of [
+    { source: "/a{\\", suffix: "x31}/p", range: "[0, 3] - [0, 4]" },
+    { source: "/\\x5c[a{\\", suffix: "x31}]/p", range: "[0, 8] - [0, 9]" },
+    { source: "s/a{1\\", suffix: "x2c2}/b/", range: "[0, 5] - [0, 6]" },
+    { source: "sxa{1,\\", suffix: "d50}xbx", range: "[0, 6] - [0, 7]" },
     { source: "s1a{\\", suffix: "1}1b1", range: "[0, 4] - [0, 5]" },
     { source: "s,a{1\\", suffix: ",2},b,", range: "[0, 5] - [0, 6]" },
     { source: "s2a{1,\\", suffix: "2}2b2", range: "[0, 6] - [0, 7]" },
+    { source: "s}a{1\\", suffix: "}}b}", range: "[0, 5] - [0, 6]" },
   ]) {
     const original = parseSuccessfully("source.posix_sed.ere", source);
     const interval = original.nodes.findIndex(
@@ -935,6 +1021,43 @@ for (const grammar of grammars) {
       );
     }
   });
+
+  test(`${grammar.name}: a hyphen or bracket beside NUL is part of an equivalence element`, () => {
+    for (const { payload, nul, element } of [
+      { payload: "]\0", nul: 5, element: 4 },
+      { payload: "\0]", nul: 4, element: 5 },
+      { payload: "-\0", nul: 5, element: 4 },
+      { payload: "\0-", nul: 4, element: 5 },
+    ]) {
+      const source = `/[[=${payload}=]]/p\n`;
+      const result = parseSuccessfully(grammar.scope, source);
+      assert.deepEqual(
+        issueSignatures(result.nodes),
+        [
+          {
+            outcome: "invalid_syntax",
+            reason: "invalid_regular_expression_character",
+            range: `[0, ${nul}] - [0, ${nul + 1}]`,
+          },
+        ],
+        source,
+      );
+      assert.deepEqual(
+        syntaxSignatures(result.nodes, ["collating_element_single"]),
+        [
+          `element: collating_element_single [0, ${element}] - [0, ${element + 1}]`,
+        ],
+        source,
+      );
+      assertIncrementalContract(
+        parseSuccessfully(grammar.scope, source.replace("\0", "")),
+        parse(grammar.scope, source, [
+          { byte: nul, deleteBytes: 1, insert: "" },
+        ]),
+        source,
+      );
+    }
+  });
 }
 
 for (const grammar of grammars) {
@@ -1023,18 +1146,13 @@ for (const grammar of grammars) {
 
 const regularExpressionEofCases = [
   {
-    name: "BRE interval escape without a minimum",
+    name: "a trailing BRE backslash can start the missing interval count",
     scope: "source.posix_sed",
     source: "s/a\\{\\",
     reason: "invalid_interval_close",
     range: "[0, 5] - [0, 6]",
-    missingMinimum: true,
-    repaired: "s/a\\{1\\}//",
-    damage: [
-      { byte: 5, deleteBytes: 1, insert: "" },
-      { byte: 6, deleteBytes: 3, insert: "" },
-    ],
-    repair: [{ byte: 5, deleteBytes: 1, insert: "1\\}//" }],
+    missingMinimum: "[0, 5] - [0, 5]",
+    suffix: "x31\\}//",
   },
   {
     name: "BRE interval escape after an exact count",
@@ -1124,6 +1242,60 @@ const regularExpressionEofCases = [
     range: "[0, 6] - [0, 10]",
     suffix: "\\x7d}x}",
   },
+  {
+    name: "BRE interval count waits for the rest of a numeric escape",
+    scope: "source.posix_sed",
+    source: "s/a\\{\\x3",
+    reason: "invalid_interval_character",
+    range: "[0, 5] - [0, 8]",
+    missingClose: true,
+    suffix: "1\\}//",
+  },
+  {
+    name: "BRE interval count waits for the escaped delimiter digit",
+    scope: "source.posix_sed",
+    source: "s1a\\{\\x3\\",
+    reason: "invalid_interval_character",
+    range: "[0, 5] - [0, 9]",
+    missingClose: true,
+    suffix: "1\\}1X1",
+  },
+  {
+    name: "ERE interval closing brace waits for the escaped hex delimiter",
+    scope: "source.posix_sed.ere",
+    source: "sDa{1\\x7\\",
+    reason: "invalid_interval_character",
+    range: "[0, 5] - [0, 9]",
+    missingClose: true,
+    suffix: "DDXD",
+  },
+  {
+    name: "BRE interval closer waits for the rest of an encoded brace",
+    scope: "source.posix_sed",
+    source: "s/a\\{1\\x5c\\x7",
+    reason: "invalid_interval_character",
+    range: "[0, 6] - [0, 13]",
+    missingClose: true,
+    suffix: "d//",
+  },
+  {
+    name: "ERE interval separator waits for the last digit of a wrapped decimal escape",
+    scope: "source.posix_sed.ere",
+    source: "s/a{1\\d30",
+    reason: "invalid_interval_character",
+    range: "[0, 5] - [0, 9]",
+    missingClose: true,
+    suffix: "0}//",
+  },
+  {
+    name: "ERE interval closer waits for the rest of a numeric escape",
+    scope: "source.posix_sed.ere",
+    source: "s/a{1\\o17",
+    reason: "invalid_interval_character",
+    range: "[0, 5] - [0, 9]",
+    missingClose: true,
+    suffix: "5//",
+  },
 ];
 
 for (const testCase of regularExpressionEofCases) {
@@ -1135,9 +1307,9 @@ for (const testCase of regularExpressionEofCases) {
     const expected = [];
     if (testCase.missingMinimum) {
       expected.push({
-        outcome: "undefined_syntax",
+        outcome: "incomplete_syntax",
         reason: "missing_interval_minimum",
-        range: "[0, 5] - [0, 5]",
+        range: testCase.missingMinimum,
       });
     }
     expected.push(
@@ -1146,11 +1318,14 @@ for (const testCase of regularExpressionEofCases) {
         reason: testCase.reason,
         range: testCase.range,
       },
-      {
+      ...[
+        ...(testCase.missingClose ? ["missing_interval_close"] : []),
+        "unterminated_regular_expression",
+      ].map((reason) => ({
         outcome: "incomplete_syntax",
-        reason: "unterminated_regular_expression",
+        reason,
         range: `[0, ${end}] - [0, ${end}]`,
-      },
+      })),
     );
     assert.deepEqual(issueSignatures(result.nodes), expected);
     assertNoNodes(
@@ -1162,17 +1337,11 @@ for (const testCase of regularExpressionEofCases) {
       '"\\\\)"',
       '")"',
     );
-    const complete = testCase.repaired ?? testCase.source + testCase.suffix;
-    const damage = testCase.damage ?? [
-      { byte: end, deleteBytes: complete.length - end, insert: "" },
+    const complete = testCase.source + testCase.suffix;
+    const damage = [
+      { byte: end, deleteBytes: testCase.suffix.length, insert: "" },
     ];
-    const repair = testCase.repair ?? [
-      { byte: end, deleteBytes: 0, insert: complete.slice(end) },
-    ];
-    assert.deepEqual(
-      applyEdits(complete, damage),
-      Buffer.from(testCase.source),
-    );
+    const repair = [{ byte: end, deleteBytes: 0, insert: testCase.suffix }];
     assertIncrementalContract(
       result,
       parse(testCase.scope, complete, damage),
@@ -1180,10 +1349,6 @@ for (const testCase of regularExpressionEofCases) {
     );
     const repaired = parseSuccessfully(testCase.scope, complete);
     assertNoNodes(repaired.nodes, "syntax_issue", "ERROR", "MISSING");
-    assert.deepEqual(
-      applyEdits(testCase.source, repair),
-      Buffer.from(complete),
-    );
     assertIncrementalContract(
       repaired,
       parse(testCase.scope, testCase.source, repair),
@@ -1540,7 +1705,6 @@ for (const grammar of grammars) {
         count: 1,
         suffix: `[bc]${closing}/p\n`,
         missingClose: true,
-        unmatchedCloser: grammar.name === "posix_sed",
       },
     ]) {
       for (const byte of [0, 0xff]) {
@@ -1597,13 +1761,6 @@ for (const grammar of grammars) {
               range: range(start + 2, start + 2),
             },
           );
-        }
-        if (testCase.unmatchedCloser) {
-          expected.push({
-            outcome: "undefined_syntax",
-            reason: "unmatched_interval_close",
-            range: range(start + 6, start + 8),
-          });
         }
         const edits =
           testCase.suffix === ""
@@ -2112,6 +2269,41 @@ for (const [name, opening] of [
   });
 }
 
+test("posix_sed: editing a literal interval after a word boundary rechecks its opening", () => {
+  const scope = "source.posix_sed";
+  const source = String.raw`/a\b\{x\}/p`;
+  const invalid = parseSuccessfully(scope, source);
+  assert.deepEqual(issueSignatures(invalid.nodes), [
+    {
+      outcome: "undefined_syntax",
+      reason: "invalid_interval_syntax",
+      range: "[0, 4] - [0, 6]",
+    },
+  ]);
+  for (const { byte, insert } of [
+    { byte: 1, insert: "" },
+    { byte: 6, insert: "," },
+    { byte: 6, insert: "1" },
+  ]) {
+    const edit = { byte, deleteBytes: 1, insert };
+    const repaired = applyEdits(source, [edit]);
+    const fresh = parseSuccessfully(scope, repaired);
+    assert.deepEqual(issuePaths(fresh.nodes), []);
+    assertIncrementalContract(
+      fresh,
+      parseSuccessfully(scope, source, [edit]),
+      repaired.toString(),
+    );
+    assertIncrementalContract(
+      invalid,
+      parseSuccessfully(scope, repaired, [
+        { byte, deleteBytes: insert.length, insert: source[byte] },
+      ]),
+      source,
+    );
+  }
+});
+
 const unspecifiedEscapeCases = [
   {
     name: "labels end before commands, separators, braces and comments",
@@ -2180,6 +2372,123 @@ const unspecifiedEscapeCases = [
     ],
   },
   {
+    name: "consecutive escaped delimiters supply both hex digits in an address",
+    source: String.raw`\5\x\5\55p`,
+    nodes: [["sed_character_escape", 2, 8]],
+  },
+  {
+    name: "a hex letter delimiter completes a repetition operator",
+    source: String.raw`sAa\x2\AbAXA`,
+    nodes: [["sed_character_escape", 3, 8]],
+    duplications: ["sed_character_escape"],
+  },
+  {
+    name: "a lowercase hex delimiter takes precedence over a control escape",
+    source: String.raw`sca\x4\cbcXc`,
+    nodes: [["sed_character_escape", 3, 8]],
+  },
+  {
+    name: "an escaped digit completes decimal and octal escapes in a substitution",
+    source: String.raw`s5a\d6\5b5\o10\55`,
+    nodes: [
+      ["sed_character_escape", 3, 8],
+      ["replacement_escape", 10, 16],
+    ],
+    absent: ["replacement_escaped_delimiter", "replacement_backreference"],
+  },
+  {
+    name: "both translation operands absorb escaped delimiter digits",
+    source: String.raw`y1\x4\11\x5\11`,
+    nodes: [
+      ["translation_escape", 2, 7],
+      ["translation_escape", 8, 13],
+    ],
+  },
+  {
+    name: "a full hex escape and a non-octal delimiter leave separate escapes",
+    source: String.raw`s8a\x04\8b8\o10\88`,
+    nodes: [
+      ["sed_character_escape", 3, 7],
+      ["escaped_delimiter", 7, 9],
+      ["replacement_escape", 11, 15],
+      ["replacement_escaped_delimiter", 15, 17],
+    ],
+  },
+  {
+    name: "bare delimiter digits end short numeric escapes",
+    source: String.raw`s1a\x41\d61`,
+    nodes: [
+      ["sed_character_escape", 3, 6],
+      ["replacement_escape", 7, 10],
+    ],
+  },
+  {
+    name: "a different escape after a short number keeps its own backslash",
+    source: String.raw`s1\x4\qb1\x4\qb1`,
+    nodes: [
+      ["sed_character_escape", 2, 5],
+      ["sed_character_escape", 5, 7],
+      ["replacement_escape", 9, 12],
+      ["replacement_escape", 12, 14],
+    ],
+  },
+  {
+    name: "an escaped digit completes a BRE interval count before its closing backslash",
+    languages: ["posix_sed"],
+    source: String.raw`s1a\{\x3\1\}1X1`,
+    nodes: [["sed_character_escape", 5, 10]],
+    fields: [[5, "count"]],
+  },
+  {
+    name: "a leading ERE operator spans the entire numeric escape",
+    languages: ["posix_sed_ere"],
+    source: String.raw`sA\x2\AbAXA`,
+    nodes: [
+      ["leading_duplication_symbol", 2, 7],
+      ["sed_character_escape", 2, 7],
+    ],
+    issues: ["undefined_syntax/leading_duplication_symbol"],
+  },
+  {
+    name: "an encoded ERE group close leaves the next escape outside the group",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s5(^\d41\q5X5`,
+    nodes: [
+      ["sed_character_escape", 4, 8],
+      ["sed_character_escape", 8, 10],
+    ],
+    fields: [[4, "closing"]],
+  },
+  {
+    name: "short decimal interval escapes stay distinct before a digit delimiter",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s5a{\d49\d44\d49}5X5`,
+    nodes: [
+      ["sed_character_escape", 4, 8],
+      ["sed_character_escape", 8, 12],
+      ["sed_character_escape", 12, 16],
+    ],
+    fields: [
+      [4, "minimum"],
+      [12, "maximum"],
+    ],
+  },
+  {
+    name: "missing ERE interval parts precede the entire encoded bracket opener",
+    languages: ["posix_sed_ere"],
+    source: String.raw`sBa{\x5\Bb]BXB`,
+    nodes: [
+      ["missing_interval_minimum", 4, 4],
+      ["missing_interval_close", 4, 4],
+      ["bracket_expression", 4, 11],
+      ["sed_character_escape", 4, 9],
+    ],
+    issues: [
+      "undefined_syntax/missing_interval_minimum",
+      "undefined_syntax/missing_interval_close",
+    ],
+  },
+  {
     name: "word classes and boundaries retain their source roles",
     source: String.raw`/\b\w\B\W\s\S\<\>/p`,
     nodes: [
@@ -2191,6 +2500,63 @@ const unspecifiedEscapeCases = [
       ["sed_character_class", 11, 13],
       ["sed_boundary_assertion", 13, 15],
       ["sed_boundary_assertion", 15, 17],
+    ],
+  },
+  {
+    name: "BRE duplication characters are ordinary after a word boundary",
+    languages: ["posix_sed"],
+    source: String.raw`/a\b**\>\+/p`,
+    nodes: [
+      ["ordinary_character", 1, 2],
+      ["ordinary_character", 4, 5],
+      ["bre_dupl_symbol", 5, 6],
+      ["sed_character_escape", 8, 10],
+    ],
+  },
+  {
+    name: "branch-initial word boundaries leave arbitrary BRE braces literal",
+    languages: ["posix_sed"],
+    source: String.raw`/a\|\b\{x\}/p`,
+    nodes: [
+      ["sed_character_escape", 6, 8],
+      ["sed_character_escape", 9, 11],
+    ],
+  },
+  {
+    name: "BRE braces after a word boundary are literal",
+    languages: ["posix_sed"],
+    source: String.raw`/a\b\{2\}/p`,
+    nodes: [
+      ["sed_character_escape", 4, 6],
+      ["sed_character_escape", 7, 9],
+    ],
+    absent: ["bre_dupl_symbol"],
+  },
+  {
+    name: "a noninitial boundary sequence requires valid literal BRE interval syntax",
+    languages: ["posix_sed"],
+    source: String.raw`/a\b\B\{,,\}/p`,
+    nodes: [
+      ["invalid_interval_syntax", 6, 8],
+      ["sed_character_escape", 6, 8],
+      ["sed_character_escape", 10, 12],
+    ],
+    issues: ["undefined_syntax/invalid_interval_syntax"],
+  },
+  {
+    name: "ERE duplication after a word boundary has no operand",
+    languages: ["posix_sed_ere"],
+    source: String.raw`/a\b*|\<{2}|(\>)+/p`,
+    nodes: [
+      ["leading_duplication_symbol", 4, 5],
+      ["ere_dupl_symbol", 4, 5],
+      ["leading_duplication_symbol", 8, 11],
+      ["ere_dupl_symbol", 8, 11],
+      ["ere_dupl_symbol", 16, 17],
+    ],
+    issues: [
+      "undefined_syntax/leading_duplication_symbol",
+      "undefined_syntax/leading_duplication_symbol",
     ],
   },
   {
@@ -2209,11 +2575,15 @@ const unspecifiedEscapeCases = [
     ],
   },
   {
-    name: "BRE encoded backslash opens an interval at a branch start",
+    name: "BRE encoded backslash quotes a literal brace at a branch start",
     languages: ["posix_sed"],
     source: String.raw`/\x5c{2\}/p`,
-    nodes: [["sed_character_escape", 1, 6]],
-    issues: ["undefined_syntax/leading_duplication_symbol"],
+    nodes: [
+      ["sed_character_escape", 1, 6],
+      ["ordinary_character", 6, 7],
+      ["sed_character_escape", 7, 9],
+    ],
+    absent: ["bre_dupl_symbol"],
   },
   {
     name: "encoded backslash pairs with the backslash of a kept escape",
@@ -2383,13 +2753,13 @@ const unspecifiedEscapeCases = [
     ],
   },
   {
-    name: "BRE control backslash argument ends an interval before the delimiter",
+    name: "BRE residual backslash ends an interval before a brace delimiter",
     languages: ["posix_sed"],
-    source: String.raw`sca\{1\c\cXc`,
+    source: String.raw`s}a\{1\c\\\}X}`,
     nodes: [
-      ["invalid_interval_character", 6, 8],
-      ["invalid_interval_close", 8, 9],
-      ["replacement_literal", 10, 11],
+      ["invalid_interval_character", 6, 10],
+      ["invalid_interval_close", 10, 11],
+      ["replacement_literal", 12, 13],
     ],
     issues: [
       "undefined_syntax/invalid_interval_character",
@@ -2397,13 +2767,118 @@ const unspecifiedEscapeCases = [
     ],
   },
   {
-    name: "ERE control backslash argument ends an interval before the delimiter",
-    languages: ["posix_sed_ere"],
-    source: String.raw`sca{1\c\cXc`,
+    name: "BRE alternation ends an unclosed interval",
+    languages: ["posix_sed"],
+    source: String.raw`/a\{1\|b\{\x5c\x7cc/p`,
     nodes: [
-      ["invalid_interval_character", 5, 7],
-      ["invalid_interval_character", 7, 8],
+      ["missing_interval_close", 5, 5],
+      [String.raw`"\\|"`, 5, 7],
+      ["missing_interval_minimum", 10, 10],
+      ["missing_interval_close", 10, 10],
+      ["sed_character_escape", 10, 18],
+    ],
+    issues: [
+      "undefined_syntax/missing_interval_close",
+      "undefined_syntax/missing_interval_minimum",
+      "undefined_syntax/missing_interval_close",
+    ],
+  },
+  {
+    name: "ERE encoded group and alternation operators end an unclosed interval",
+    languages: ["posix_sed_ere"],
+    source: String.raw`/a{1\x7cb{1\x28c{1\x29/p`,
+    nodes: [
+      ["missing_interval_close", 4, 4],
+      ["sed_character_escape", 4, 8],
+      ["missing_interval_close", 11, 11],
+      ["sed_character_escape", 11, 15],
+      ["missing_interval_close", 18, 18],
+      ["sed_character_escape", 18, 22],
+    ],
+    issues: [
+      "undefined_syntax/missing_interval_close",
+      "undefined_syntax/missing_interval_close",
+      "undefined_syntax/missing_interval_close",
+    ],
+  },
+  {
+    name: "ERE encoded bracket opening ends an unclosed interval",
+    languages: ["posix_sed_ere"],
+    source: String.raw`/a{1\x5bb]/p`,
+    nodes: [
+      ["missing_interval_close", 4, 4],
+      ["bracket_expression", 4, 10],
+    ],
+    issues: ["undefined_syntax/missing_interval_close"],
+  },
+  {
+    name: "an escaped alternation delimiter ends an unclosed ERE interval",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s|a{1\|b|X|`,
+    nodes: [
+      ["missing_interval_close", 5, 5],
+      ["escaped_delimiter", 5, 7],
       ["replacement_literal", 9, 10],
+    ],
+    issues: ["undefined_syntax/missing_interval_close"],
+  },
+  {
+    name: "an escaped bracket delimiter ends an unclosed BRE interval",
+    languages: ["posix_sed"],
+    source: String.raw`s[a\{1\[b][X[`,
+    nodes: [
+      ["missing_interval_close", 6, 6],
+      ["bracket_expression", 6, 10],
+      ["replacement_literal", 11, 12],
+    ],
+    issues: ["undefined_syntax/missing_interval_close"],
+  },
+  {
+    name: "BRE residual backslash and an escaped brace delimiter close an interval",
+    languages: ["posix_sed"],
+    source: String.raw`s}a\{1\c\\\\}}X}`,
+    nodes: [
+      ["invalid_interval_character", 6, 10],
+      [String.raw`"\\}"`, 10, 13],
+      ["replacement_literal", 14, 15],
+    ],
+    issues: ["undefined_syntax/invalid_interval_character"],
+  },
+  {
+    name: "BRE residual backslash and an escaped alternation delimiter end an interval",
+    languages: ["posix_sed"],
+    source: String.raw`s|a\{1\c\\\\|b|X|`,
+    nodes: [
+      ["invalid_interval_character", 6, 10],
+      ["missing_interval_close", 10, 10],
+      [String.raw`"\\|"`, 10, 13],
+      ["replacement_literal", 15, 16],
+    ],
+    issues: [
+      "undefined_syntax/invalid_interval_character",
+      "undefined_syntax/missing_interval_close",
+    ],
+  },
+  {
+    name: "ERE escaped brace delimiter closes an interval",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s}a{1,2\}b{\}}X}`,
+    nodes: [
+      ["escaped_delimiter", 7, 9],
+      ["missing_interval_minimum", 11, 11],
+      ["escaped_delimiter", 11, 13],
+      ["replacement_literal", 14, 15],
+    ],
+    issues: ["undefined_syntax/missing_interval_minimum"],
+  },
+  {
+    name: "ERE residual backslash ends an interval before the delimiter",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s/a{1\c\\\/X/`,
+    nodes: [
+      ["invalid_interval_character", 5, 9],
+      ["invalid_interval_character", 9, 10],
+      ["replacement_literal", 11, 12],
     ],
     issues: [
       "undefined_syntax/invalid_interval_character",
@@ -2412,57 +2887,153 @@ const unspecifiedEscapeCases = [
     ],
   },
   {
-    name: "a residual backslash and an escaped c delimiter form a control escape",
-    source: String.raw`sc\c\\cXcYc`,
+    name: "a residual backslash and an escaped delimiter form a numeric escape",
+    source: String.raw`sx\c\\\\x41xYx`,
+    nodes: [
+      ["sed_character_escape", 2, 6],
+      ["sed_character_escape", 6, 11],
+      ["replacement_literal", 12, 13],
+    ],
+  },
+  {
+    name: "a residual backslash pairs with the next backslash and leaves the following one for an escape",
+    source: String.raw`sx\c\\\\\\x41xYx`,
+    nodes: [
+      ["sed_character_escape", 2, 6],
+      ["quoted_character", 6, 8],
+      ["sed_character_escape", 8, 13],
+      ["replacement_literal", 14, 15],
+    ],
+  },
+  {
+    name: "ERE residual numeric escape can close an interval",
+    languages: ["posix_sed_ere"],
+    source: String.raw`sxa{1\c\\\\x7dxYx`,
+    nodes: [
+      ["invalid_interval_character", 5, 9],
+      ["sed_character_escape", 5, 9],
+      ["sed_character_escape", 9, 14],
+      ["replacement_literal", 15, 16],
+    ],
+    issues: ["undefined_syntax/invalid_interval_character"],
+  },
+  {
+    name: "an encoded backslash cannot start a new ERE interval escape",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s/a{\x5c`,
+    nodes: [["invalid_interval_character", 4, 8]],
+    issues: [
+      "undefined_syntax/invalid_interval_character",
+      "incomplete_syntax/missing_interval_close",
+      "incomplete_syntax/unterminated_regular_expression",
+    ],
+  },
+  {
+    name: "ERE interval escape stays invalid where no digit completes it",
+    languages: ["posix_sed_ere"],
+    source: String.raw`s/a{1\xf`,
+    nodes: [["invalid_interval_character", 5, 8]],
+    issues: [
+      "undefined_syntax/invalid_interval_character",
+      "incomplete_syntax/missing_interval_close",
+      "incomplete_syntax/unterminated_regular_expression",
+    ],
+  },
+  {
+    name: "ERE interval escape cut by a newline stays invalid",
+    languages: ["posix_sed_ere"],
+    source: "s/a{1\\x3\n",
+    nodes: [["invalid_interval_character", 5, 8]],
+    issues: [
+      "undefined_syntax/invalid_interval_character",
+      "undefined_syntax/missing_interval_close",
+      "nonconforming_syntax/unterminated_regular_expression",
+    ],
+  },
+  {
+    name: "a residual control escape leaves an escaped newline to end the expression",
+    source: "/\\c\\\\\\c\\\np",
+    nodes: [
+      ["invalid_control_escape", 5, 8],
+      ["command_separator", 8, 9],
+      ["print_function", 9, 10],
+    ],
+    issues: [
+      "invalid_syntax/invalid_control_escape",
+      "nonconforming_syntax/unterminated_regular_expression",
+      "nonconforming_syntax/missing_function",
+    ],
+  },
+  {
+    name: "an escaped c delimiter is a character that starts no control escape",
+    source: String.raw`sc\c\\cXc`,
     nodes: [
       ["escaped_delimiter", 2, 4],
-      ["sed_character_escape", 4, 8],
-      ["replacement_literal", 9, 10],
-    ],
-  },
-  {
-    name: "a residual backslash pairs with the next backslash and leaves the following one for a control escape",
-    source: String.raw`sc\c\\\\cXcYc`,
-    nodes: [
       ["quoted_character", 4, 6],
-      ["sed_character_escape", 6, 10],
-      ["replacement_literal", 11, 12],
+      ["replacement_literal", 7, 8],
     ],
   },
   {
-    name: "a residual control escape with a backslash argument needs a second backslash",
-    source: String.raw`sc\c\\c\*cxc`,
+    name: "an ampersand delimiter cannot be a control escape argument in a translation",
+    source: String.raw`y&a\c\&&b&`,
     nodes: [
-      ["invalid_control_escape", 4, 8],
-      ["replacement_literal", 10, 11],
+      ["translation_literal", 2, 3],
+      ["invalid_control_escape", 3, 7],
+      ["translation_literal", 8, 9],
     ],
     issues: ["invalid_syntax/invalid_control_escape"],
   },
   {
-    name: "BRE residual control escape in an interval keeps its own issue",
-    languages: ["posix_sed"],
-    source: String.raw`sca\{1\c\\c\cYc`,
+    name: "a period is the element of its own collating symbol",
+    source: "s/[[...]/]/X/",
     nodes: [
-      ["invalid_interval_character", 6, 8],
-      ["invalid_control_escape", 8, 12],
-      ["replacement_literal", 13, 14],
-    ],
-    issues: [
-      "undefined_syntax/invalid_interval_character",
-      "invalid_syntax/invalid_control_escape",
-      "undefined_syntax/missing_interval_close",
+      ["collating_symbol", 3, 8],
+      ["replacement_literal", 11, 12],
     ],
   },
   {
-    name: "ERE residual control escape can close an interval",
-    languages: ["posix_sed_ere"],
-    source: String.raw`sca{1\c\\c=cYc`,
+    name: "an equals sign is the element of its own equivalence class",
+    source: "s/[[===]/]/X/",
     nodes: [
-      ["invalid_interval_character", 5, 7],
-      ["sed_character_escape", 7, 11],
+      ["equivalence_class", 3, 8],
+      ["replacement_literal", 11, 12],
+    ],
+  },
+  {
+    name: "a delimiter ends an encoded bracket instead of opening a term",
+    source: String.raw`s:\x5b\[:X:`,
+    nodes: [
+      ["bracket_expression", 2, 8],
+      ["replacement_literal", 9, 10],
+    ],
+    issues: ["undefined_syntax/unclosed_bracket_expression"],
+  },
+  {
+    name: "a delimiter ends an encoded bracket instead of closing a term",
+    source: String.raw`s]\x5b\[.a.]X]`,
+    nodes: [
+      ["collating_element_single", 6, 7],
+      ["collating_symbol", 7, 11],
+      ["collating_element_single", 9, 10],
       ["replacement_literal", 12, 13],
     ],
-    issues: ["undefined_syntax/invalid_interval_character"],
+    issues: [
+      "undefined_syntax/missing_bracket_term_close",
+      "undefined_syntax/unclosed_bracket_expression",
+    ],
+  },
+  {
+    name: "a term marker before the delimiter of an encoded bracket keeps its leaf",
+    source: String.raw`s/\x5b\[=a=/X/`,
+    nodes: [
+      ['"="', 8, 9],
+      ['"="', 10, 11],
+      ["replacement_literal", 12, 13],
+    ],
+    issues: [
+      "undefined_syntax/missing_bracket_term_close",
+      "undefined_syntax/unclosed_bracket_expression",
+    ],
   },
   {
     name: "invalid recursive control escape keeps its own issue",
@@ -2495,6 +3066,29 @@ const unspecifiedEscapeCases = [
     nodes: [
       ["text_escape", 3, 5],
       ["text_escape", 5, 9],
+    ],
+  },
+  {
+    name: "a newline after a control escape backslash continues the text",
+    source: "a\\\nx\\c\\\ny\np",
+    nodes: [
+      ["text_literal", 3, 4],
+      ["invalid_control_escape", 4, 8],
+      ["text_literal", 8, 9],
+      ["print_function", 10, 11],
+    ],
+    issues: ["invalid_syntax/invalid_control_escape"],
+  },
+  {
+    name: "a text line is missing after a control escape newline at EOF",
+    source: "a\\\nx\\c\\\n",
+    nodes: [
+      ["text_literal", 3, 4],
+      ["invalid_control_escape", 4, 8],
+    ],
+    issues: [
+      "incomplete_syntax/invalid_control_escape",
+      "incomplete_syntax/missing_text",
     ],
   },
   {
@@ -2794,13 +3388,37 @@ for (const grammar of grammars) {
       ...(grammar.name === "posix_sed"
         ? [
             {
+              source: "/a\\b\\{\\x3",
+              suffix: "1\\}/p",
+              reason: "invalid_interval_syntax",
+              outcome: null,
+            },
+            {
+              source: "/a\\b\\{1",
+              suffix: "/p",
+              reason: "invalid_interval_syntax",
+              outcome: "undefined_syntax",
+            },
+            {
+              source: "s,a\\{\\",
+              suffix: ",2\\},b,",
+              reason: "missing_interval_minimum",
+              outcome: null,
+            },
+            {
               source: "s1a\\{\\",
               suffix: "1\\}1b1",
               reason: "missing_interval_minimum",
               outcome: null,
             },
             {
-              source: "s1a\\{\\",
+              source: "/\\x5c[a\\{\\",
+              suffix: "x31\\}]/p",
+              reason: "missing_interval_minimum",
+              outcome: null,
+            },
+            {
+              source: "/a\\{\\",
               suffix: "\n",
               reason: "missing_interval_minimum",
               outcome: "undefined_syntax",
