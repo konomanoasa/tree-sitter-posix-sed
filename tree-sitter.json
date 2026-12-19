@@ -6,7 +6,6 @@
       "title": "POSIX sed",
       "scope": "source.posix_sed",
       "path": ".",
-      "file-types": ["sed"],
       "highlights": "queries/highlights.scm",
       "external-files": [
         "common/scanner.h",
@@ -18,7 +17,6 @@
       "title": "POSIX sed (ERE)",
       "scope": "source.posix_sed.ere",
       "path": "posix_sed_ere",
-      "file-types": ["sed"],
       "highlights": "posix_sed_ere/queries/highlights.scm",
       "external-files": [
         "common/scanner.h",

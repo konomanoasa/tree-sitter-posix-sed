@@ -16,10 +16,10 @@ npm install @konomanoasa/tree-sitter-posix-sed
 
 ## Grammars
 
-| Grammar ID      | Dialect   |
-| --------------- | --------- |
-| `posix_sed`     | POSIX BRE |
-| `posix_sed_ere` | POSIX ERE |
+| Grammar ID      | Dialect                                  |
+| --------------- | ---------------------------------------- |
+| `posix_sed`     | POSIX basic regular expressions (BRE)    |
+| `posix_sed_ere` | POSIX extended regular expressions (ERE) |
 
 ## Parsing Policy
 
@@ -34,8 +34,8 @@ npm test
 
 ## Specifications
 
-- [POSIX.1-2024 regular expressions](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/basedefs/V1_chap09.html)
 - [POSIX.1-2024 sed](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/utilities/sed.html)
+- [POSIX.1-2024 regular expressions](https://pubs.opengroup.org/onlinepubs/9799919799.2024edition/basedefs/V1_chap09.html)
 
 ## License
 

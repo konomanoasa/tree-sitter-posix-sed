@@ -13,11 +13,11 @@ Repository = "https://github.com/konomanoasa/tree-sitter-posix-sed"
 [dependency-groups]
 dev = [
     "poethepoet==0.49.0",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "setuptools==84.2.1",
     "tree-sitter==0.27.0",
     "twine==7.0.0",
-    "ty==1.4.0",
+    "ty==1.5.0",
 ]
 
 [build-system]
@@ -41,6 +41,9 @@ tree_sitter_posix_sed = "bindings/python"
 tree_sitter_posix_sed = ["*.pyi", "py.typed"]
 "tree_sitter_posix_sed.queries_posix_sed" = ["*.scm"]
 "tree_sitter_posix_sed.queries_posix_sed_ere" = ["*.scm"]
+
+[tool.setuptools.data-files]
+"share/doc/konomanoasa-tree-sitter-posix-sed" = ["PARSING_POLICY.md"]
 
 [tool.poe]
 executor.type = "simple"
@@ -69,6 +72,7 @@ split-on-trailing-comma = false
 [tool.uv]
 cache-keys = [
     { file = "LICENSE" },
+    { file = "PARSING_POLICY.md" },
     { file = "README.md" },
     { file = "bindings/python/*" },
     { file = "common/*.h" },

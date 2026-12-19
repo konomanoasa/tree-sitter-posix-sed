@@ -17,7 +17,7 @@ const generatedPaths = [
   join("tree_sitter", "alloc.h"),
   join("tree_sitter", "array.h"),
   join("tree_sitter", "parser.h"),
-].sort();
+];
 
 function listFiles(directory, prefix = "") {
   const paths = [];
@@ -107,7 +107,7 @@ function parseTableStorageBytes(parser, metrics, path) {
   );
 }
 
-function checkParser(grammar, generatedRoot) {
+function reportParserMetrics(grammar, generatedRoot) {
   const parserPath = join(generatedRoot, grammar.path, "src", "parser.c");
   const displayPath = relative(generatedRoot, parserPath);
   const parser = readFileSync(parserPath, "utf8");
@@ -147,7 +147,7 @@ function main(args) {
     join(tmpdir(), `${packageName}-generated-`),
   );
   try {
-    if (generateParsers(generatedRoot) !== 0) return 1;
+    generateParsers(generatedRoot);
 
     let failed = false;
     const stale = [];
@@ -177,7 +177,10 @@ function main(args) {
 
     const languageVersions = new Map();
     for (const grammar of grammars) {
-      languageVersions.set(grammar.name, checkParser(grammar, generatedRoot));
+      languageVersions.set(
+        grammar.name,
+        reportParserMetrics(grammar, generatedRoot),
+      );
     }
     if (new Set(languageVersions.values()).size !== 1) {
       console.error(

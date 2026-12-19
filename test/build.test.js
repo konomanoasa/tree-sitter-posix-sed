@@ -44,11 +44,21 @@ test("npm metadata matches the grammar and license", {
       `${pkg.license} License`,
     ),
   );
+});
+
+test("Grammar names, scopes, paths and file types match the supported languages", () => {
   assert.deepEqual(
-    grammars.map((grammar) => [grammar.name, grammar["file-types"]]),
+    configuration.grammars.map(
+      ({ name, scope, path, "file-types": fileTypes }) => [
+        name,
+        scope,
+        path,
+        fileTypes,
+      ],
+    ),
     [
-      ["posix_sed", ["sed"]],
-      ["posix_sed_ere", ["sed"]],
+      ["posix_sed", "source.posix_sed", ".", undefined],
+      ["posix_sed_ere", "source.posix_sed.ere", "posix_sed_ere", undefined],
     ],
   );
 });
