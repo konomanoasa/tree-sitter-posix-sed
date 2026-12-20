@@ -1,20 +1,28 @@
 [
+  (escape_introducer)
+  (escape_argument)
   (address_escape)
   (escaped_delimiter)
   (replacement_escaped_delimiter)
   (translation_escaped_delimiter)
   (quoted_character)
-  (replacement_escape)
+  (replacement_escape
+    !argument)
   (replacement_case_conversion)
   (sed_newline_escape)
-  (sed_character_escape)
-  (text_escape)
-  (translation_escape)
+  (sed_character_escape
+    !argument)
+  (text_escape
+    !argument)
+  (translation_escape
+    !argument)
 ] @string.escape
 
-(sed_boundary_assertion) @operator
+(sed_boundary_assertion
+  !argument) @operator
 
-(sed_character_class) @character.special
+(sed_character_class
+  !argument) @character.special
 
 (negation_operator) @operator
 
@@ -47,10 +55,15 @@
   (occurrence_flag)
 ] @number
 
+(backreference
+  "\\" @string.special.symbol)
+
+(replacement_backreference
+  "\\" @string.special.symbol)
+
 [
-  (backreference)
+  (group_number)
   (matched_text_reference)
-  (replacement_backreference)
 ] @string.special.symbol
 
 (file_literal) @string.special.path

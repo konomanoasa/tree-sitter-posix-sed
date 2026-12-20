@@ -899,6 +899,14 @@ for (const grammar of grammars) {
   test(`${grammar.name}: editing encoded characters updates regex roles and host boundaries`, () => {
     for (const { source, edit } of [
       {
+        source: String.raw`s/\x5c1/\1&/`,
+        edit: { byte: 2, deleteBytes: 4, insert: "\\" },
+      },
+      {
+        source: String.raw`s1a\x4\1b1X1`,
+        edit: { byte: 7, deleteBytes: 1, insert: "" },
+      },
+      {
         source: String.raw`s1a\x4\1b1X1`,
         edit: { byte: 7, deleteBytes: 1, insert: "q" },
       },

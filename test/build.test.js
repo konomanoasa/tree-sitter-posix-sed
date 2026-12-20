@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
+  mkdtempDisposableSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -14,18 +14,18 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { root } from "../scripts/tree-sitter.js";
 import {
+  assertLicenses,
   configuration,
   execute,
   referencePlatform,
-  run,
+  root,
   unpackNpmArchive,
 } from "./support/build.js";
 
-const { grammars } = configuration;
+const commandTimeoutMs = 60_000;
 
-test("npm metadata matches the grammar and license", {
+test("npm metadata matches the grammar, lockfile and license", {
   skip: !referencePlatform,
 }, () => {
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -44,9 +44,17 @@ test("npm metadata matches the grammar and license", {
       `${pkg.license} License`,
     ),
   );
+  assert.deepEqual(configuration.bindings, {
+    c: false,
+    go: false,
+    node: true,
+    python: true,
+    rust: true,
+    swift: false,
+  });
 });
 
-test("Grammar names, scopes, paths and file types match the supported languages", () => {
+test("grammar names, scopes, paths and file types match the supported languages", () => {
   assert.deepEqual(
     configuration.grammars.map(
       ({ name, scope, path, "file-types": fileTypes }) => [
@@ -77,112 +85,107 @@ test("generation reports stale and missing files without rewriting them", {
 }, () => {
   const cache = join(root, "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const directory = mkdtempSync(join(cache, "generated-check-"));
-  try {
-    const paths = new Set([
-      "package.json",
-      "scripts",
-      "tree-sitter.json",
-      "common",
-    ]);
-    for (const { path, "external-files": files } of configuration.grammars) {
-      paths.add(join(path, "grammar.js"));
-      paths.add(join(path, "src"));
-      for (const file of files ?? []) paths.add(file);
-    }
-    for (const path of paths)
-      cpSync(join(root, path), join(directory, path), { recursive: true });
+  using scratch = mkdtempDisposableSync(join(cache, "generated-check-"));
+  const directory = scratch.path;
+  const paths = new Set([
+    "common",
+    "package.json",
+    "scripts",
+    "tree-sitter.json",
+  ]);
+  for (const { path, "external-files": files } of configuration.grammars) {
+    paths.add(join(path, "grammar.js"));
+    paths.add(join(path, "src"));
+    for (const file of files) paths.add(file);
+  }
+  for (const path of paths)
+    cpSync(join(root, path), join(directory, path), { recursive: true });
 
-    checkGenerated(directory, 0);
-    const changedFiles = [];
-    const missingFiles = [];
-    const headers = grammars.map(({ path }) => join(path, "src", "tokens.h"));
-    for (const path of [
-      ...headers,
-      ...grammars.map(({ path }) => join(path, "src", "node-types.json")),
-    ]) {
-      const changed = `${readFileSync(join(directory, path), "utf8")}\n`;
-      writeFileSync(join(directory, path), changed);
-      changedFiles.push([path, changed]);
-    }
-    for (const { path } of grammars) {
-      const parser = join(path, "src", "parser.c");
-      rmSync(join(directory, parser));
-      missingFiles.push(parser);
-    }
+  checkGenerated(directory, 0);
 
-    const stale = checkGenerated(directory, 1);
-    for (const [path, expected] of changedFiles) {
-      assert.ok(stale.includes(path), stale);
-      assert.equal(readFileSync(join(directory, path), "utf8"), expected);
-    }
-    for (const path of missingFiles) {
-      assert.ok(stale.includes(path), stale);
-      assert.equal(existsSync(join(directory, path)), false);
-    }
+  const staleFiles = configuration.grammars.flatMap(({ path }) =>
+    ["node-types.json", "tokens.h"].map((file) => join(path, "src", file)),
+  );
+  const missingFiles = configuration.grammars.map(({ path }) =>
+    join(path, "src", "parser.c"),
+  );
+  for (const file of staleFiles) appendFileSync(join(directory, file), "\n");
+  for (const file of missingFiles) rmSync(join(directory, file));
 
-    for (const header of headers) rmSync(join(directory, header));
-    const missing = checkGenerated(directory, 1);
-    for (const header of headers) {
-      assert.ok(missing.includes(header), missing);
-      assert.equal(existsSync(join(directory, header)), false);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+  const diagnostic = checkGenerated(directory, 1);
+  for (const file of staleFiles) {
+    assert.ok(diagnostic.includes(file), diagnostic);
+    assert.equal(
+      readFileSync(join(directory, file), "utf8"),
+      `${readFileSync(join(root, file), "utf8")}\n`,
+    );
+  }
+  for (const file of missingFiles) {
+    assert.ok(diagnostic.includes(file), diagnostic);
+    assert.equal(existsSync(join(directory, file)), false);
+  }
+
+  const headers = configuration.grammars.map(({ path }) =>
+    join(path, "src", "tokens.h"),
+  );
+  for (const file of headers) rmSync(join(directory, file));
+  const missing = checkGenerated(directory, 1);
+  for (const file of headers) {
+    assert.ok(missing.includes(file), missing);
+    assert.equal(existsSync(join(directory, file)), false);
   }
 });
 
-test("fuzz-all reports failed corpus cases and CLI failures", () => {
-  const directory = mkdtempSync(join(tmpdir(), "tree-sitter-fuzz-exit-#-"));
-  const preload = join(directory, "cli.mjs");
-  const script = join(root, "scripts", "tree-sitter.js");
-  const fixtures = [
-    {
-      name: "successful CLI output",
-      status: 0,
-      stdout: "0 test_language corpus tests failed fuzzing\n",
-      stderr: "",
-      expectedStatus: 0,
-    },
-    {
-      name: "failed fuzz case with successful CLI exit status",
-      status: 0,
-      stdout: "1 test_language corpus tests failed fuzzing\n",
-      stderr: "",
-      expectedStatus: 1,
-    },
-    {
-      name: "failed CLI exit status",
-      status: 1,
-      stdout: "",
-      stderr: "fuzz command failed\n",
-      expectedStatus: 1,
-    },
-    {
-      name: "signal termination retains its cause",
-      status: null,
-      signal: "SIGTERM",
-      stdout: "fuzz progress\n",
-      stderr: "",
-      expectedStatus: 1,
-      expectedDiagnostic: "Tree-sitter CLI terminated by SIGTERM.\n",
-    },
-    {
-      name: "timeout retains the captured output",
-      status: null,
-      signal: "SIGKILL",
-      error: { code: "ETIMEDOUT", message: "spawnSync tree-sitter ETIMEDOUT" },
-      stdout: "fuzz progress\n",
-      stderr: "fuzz log\n",
-      expectedStatus: 1,
-      expectedDiagnostic: "spawnSync tree-sitter ETIMEDOUT\n",
-    },
-  ];
-  try {
-    for (const fixture of fixtures) {
-      writeFileSync(
-        preload,
-        `
+for (const fixture of [
+  {
+    name: "successful CLI output",
+    status: 0,
+    stdout: "0 test_language corpus tests failed fuzzing\n",
+    stderr: "",
+    expectedStatus: 0,
+  },
+  {
+    name: "failed fuzz case with successful CLI exit status",
+    status: 0,
+    stdout: "1 test_language corpus tests failed fuzzing\n",
+    stderr: "",
+    expectedStatus: 1,
+  },
+  {
+    name: "failed CLI exit status",
+    status: 1,
+    stdout: "",
+    stderr: "fuzz command failed\n",
+    expectedStatus: 1,
+  },
+  {
+    name: "signal termination retains its cause",
+    status: null,
+    signal: "SIGTERM",
+    stdout: "fuzz progress\n",
+    stderr: "",
+    expectedStatus: 1,
+    expectedDiagnostic: "Tree-sitter CLI terminated by SIGTERM.\n",
+  },
+  {
+    name: "timeout retains the captured output",
+    status: null,
+    signal: "SIGKILL",
+    error: { code: "ETIMEDOUT", message: "spawnSync tree-sitter ETIMEDOUT" },
+    stdout: "fuzz progress\n",
+    stderr: "fuzz log\n",
+    expectedStatus: 1,
+    expectedDiagnostic: "spawnSync tree-sitter ETIMEDOUT\n",
+  },
+]) {
+  test(`fuzz-all: ${fixture.name}`, () => {
+    using scratch = mkdtempDisposableSync(
+      join(tmpdir(), "tree-sitter-fuzz-exit-#-"),
+    );
+    const preload = join(scratch.path, "cli.mjs");
+    writeFileSync(
+      preload,
+      `
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 const fixture = ${JSON.stringify(fixture)};
@@ -196,77 +199,47 @@ childProcess.spawnSync = (_command, arguments_) => {
 };
 syncBuiltinESMExports();
 `,
-      );
-      const result = spawnSync(
-        process.execPath,
-        ["--import", pathToFileURL(preload).href, script, "fuzz-all"],
-        {
-          encoding: "utf8",
-          timeout: 60_000,
-          killSignal: "SIGKILL",
-        },
-      );
-      assert.ifError(result.error);
-      assert.equal(
-        result.status,
-        fixture.expectedStatus,
-        `${fixture.name}\n${result.stdout}${result.stderr}`,
-      );
-      assert.equal(
-        result.stdout,
-        fixture.stdout.repeat(
-          fixture.expectedStatus === 0 ? configuration.grammars.length : 1,
-        ),
-        `${fixture.name}: CLI stdout differs`,
-      );
-      assert.equal(
-        result.stderr,
-        fixture.stderr + (fixture.expectedDiagnostic ?? ""),
-        `${fixture.name}: CLI stderr differs`,
-      );
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+    );
 
-function assertArchiveGrammars(source, directory) {
-  const generated = join(directory, "generated");
-  const cliPackage = dirname(
-    fileURLToPath(import.meta.resolve("tree-sitter-cli/package.json")),
-  );
-  const modules = join(directory, "node_modules");
-  mkdirSync(modules);
-  symlinkSync(cliPackage, join(modules, "tree-sitter-cli"), "junction");
-  run(
-    process.execPath,
-    [
-      "--input-type=module",
-      "--eval",
-      "import { generateParsers } from './scripts/tree-sitter.js'; generateParsers(process.argv[1]);",
-      generated,
-    ],
-    source,
-  );
-  for (const { path } of configuration.grammars) {
-    for (const file of ["grammar.json", "node-types.json", "parser.c"]) {
-      const relative = join(path, "src", file);
-      assert.ok(
-        readFileSync(join(generated, relative)).equals(
-          readFileSync(join(source, relative)),
-        ),
-        `npm archive differs after generation: ${relative}`,
-      );
-    }
-  }
+    const result = execute(
+      process.execPath,
+      [
+        "--import",
+        pathToFileURL(preload).href,
+        "scripts/tree-sitter.js",
+        "fuzz-all",
+      ],
+      root,
+      fixture.expectedStatus,
+      commandTimeoutMs,
+    );
+    assert.equal(
+      result.stdout,
+      fixture.stdout.repeat(
+        fixture.expectedStatus === 0 ? configuration.grammars.length : 1,
+      ),
+    );
+    assert.equal(
+      result.stderr,
+      fixture.stderr + (fixture.expectedDiagnostic ?? ""),
+    );
+  });
 }
 
-test("npm archives contain reproducible grammars for every language", () => {
-  const directory = mkdtempSync(join(tmpdir(), "grammar-dist-"));
-  try {
-    const source = unpackNpmArchive(directory);
-    assertArchiveGrammars(source, directory);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+test("npm archives reproduce all generated files for every grammar", () => {
+  using scratch = mkdtempDisposableSync(join(tmpdir(), "grammar-dist-"));
+  const directory = scratch.path;
+  const source = unpackNpmArchive(directory);
+  assertLicenses(source);
+
+  const modules = join(directory, "node_modules");
+  mkdirSync(modules);
+  symlinkSync(
+    dirname(fileURLToPath(import.meta.resolve("tree-sitter-cli/package.json"))),
+    join(modules, "tree-sitter-cli"),
+    "junction",
+  );
+  const check = join("scripts", "check-generated.js");
+  cpSync(join(root, check), join(source, check));
+  checkGenerated(source, 0);
 });

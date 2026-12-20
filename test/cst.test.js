@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { posix_sed, posix_sed_ere } from "@konomanoasa/tree-sitter-posix-sed";
+import Parser from "tree-sitter";
 import { grammars, root } from "../scripts/tree-sitter.js";
 import {
   assertNoNodes,
@@ -325,8 +327,16 @@ function checkSourceChildren(nodeTypes, grammar, displayPath) {
   const closer = "unmatched_subexpression_close";
   if (bre) {
     const node = namedNode(nodeTypes, closer, displayPath);
-    assert.equal(node.children, undefined);
-    assert.deepEqual(node.fields, {});
+    assert.deepEqual(node.children, {
+      multiple: false,
+      required: false,
+      types: [{ type: "escape_introducer", named: true }],
+    });
+    assert.deepEqual(node.fields.argument, {
+      multiple: true,
+      required: false,
+      types: [{ type: "escape_argument", named: true }],
+    });
   } else {
     namedNode(nodeTypes, "leading_duplication_symbol", displayPath);
   }
@@ -492,6 +502,9 @@ function checkPublicCst(grammar, generatedRoot) {
     "collating_element_single",
     "collating_element_multi",
     "duplication_count",
+    "escape_introducer",
+    "escape_argument",
+    "group_number",
     "ordinary_character",
     "quoted_character",
     "invalid_encoding",
@@ -524,6 +537,7 @@ function checkPublicCst(grammar, generatedRoot) {
       ":",
       "=",
       "[",
+      "\\",
       "]",
       "^",
       ...(grammar.name === "posix_sed"
@@ -1107,3 +1121,26 @@ for (const grammar of grammars) {
     );
   });
 }
+
+test("UTF-16 buffer boundaries preserve the source text of each leaf", () => {
+  for (const language of [posix_sed, posix_sed_ere]) {
+    const parser = new Parser();
+    parser.setLanguage(language);
+    for (const [source, expected] of [
+      ["#a日本😀éz\n", "a日本😀éz"],
+      ["/a😀b/p\n", "😀"],
+    ]) {
+      const index = source.search(/[\ud800-\udbff]/);
+      for (let bufferSize = 2; bufferSize <= index + 2; bufferSize++) {
+        const root = parser.parse(source, null, { bufferSize }).rootNode;
+        assert.equal(root.hasError, false, source);
+        assert.equal(root.descendantForIndex(index).text, expected, source);
+        assert.equal(
+          root.descendantsOfType("invalid_syntax").length,
+          0,
+          source,
+        );
+      }
+    }
+  }
+});

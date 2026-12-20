@@ -2085,7 +2085,9 @@ A backreference can follow an empty BRE group (BRE)
 0:5 - 0:7                   bre_expression
 0:5 - 0:7                     simple_bre
 0:5 - 0:7                       operand: nondupl_bre
-0:5 - 0:7                         backreference `\\1`
+0:5 - 0:7                         backreference
+0:5 - 0:6                           "\\"
+0:6 - 0:7                           group: group_number `1`
 0:7 - 0:8               closing: delimiter `/`
 0:8 - 0:9         function: function
 0:8 - 0:9           print_function
@@ -2946,11 +2948,21 @@ Numeric interval punctuation and counts preserve their fields (ERE)
 0:1  - 0:2                      operand: one_char_or_coll_elem_ere
 0:1  - 0:2                        ordinary_character `a`
 0:2  - 0:22                     quantifier: ere_dupl_symbol
-0:2  - 0:6                        opening: sed_character_escape `\\x7b`
-0:6  - 0:10                       minimum: sed_character_escape `\\x32`
-0:10 - 0:14                       sed_character_escape `\\x2c`
-0:14 - 0:18                       maximum: sed_character_escape `\\x33`
-0:18 - 0:22                       closing: sed_character_escape `\\x7d`
+0:2  - 0:6                        opening: sed_character_escape
+0:2  - 0:4                          escape_introducer `\\x`
+0:4  - 0:6                          argument: escape_argument `7b`
+0:6  - 0:10                       minimum: sed_character_escape
+0:6  - 0:8                          escape_introducer `\\x`
+0:8  - 0:10                         argument: escape_argument `32`
+0:10 - 0:14                       sed_character_escape
+0:10 - 0:12                         escape_introducer `\\x`
+0:12 - 0:14                         argument: escape_argument `2c`
+0:14 - 0:18                       maximum: sed_character_escape
+0:14 - 0:16                         escape_introducer `\\x`
+0:16 - 0:18                         argument: escape_argument `33`
+0:18 - 0:22                       closing: sed_character_escape
+0:18 - 0:20                         escape_introducer `\\x`
+0:20 - 0:22                         argument: escape_argument `7d`
 0:22 - 0:23               closing: delimiter `/`
 0:23 - 0:24         function: function
 0:23 - 0:24           print_function
@@ -4425,7 +4437,9 @@ A numeric escape retains source inside its duplication owner (BRE)
 0:1 - 0:2                         one_char_or_coll_elem_bre
 0:1 - 0:2                           ordinary_character `a`
 0:2 - 0:6                       quantifier: bre_dupl_symbol
-0:2 - 0:6                         operator: sed_character_escape `\\x2a`
+0:2 - 0:6                         operator: sed_character_escape
+0:2 - 0:4                           escape_introducer `\\x`
+0:4 - 0:6                           argument: escape_argument `2a`
 0:6 - 0:7               closing: delimiter `/`
 0:7 - 0:8         function: function
 0:7 - 0:8           print_function
@@ -4452,7 +4466,9 @@ A numeric escape retains source inside its duplication owner (ERE)
 0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:6                     quantifier: ere_dupl_symbol
-0:2 - 0:6                       operator: sed_character_escape `\\x2a`
+0:2 - 0:6                       operator: sed_character_escape
+0:2 - 0:4                         escape_introducer `\\x`
+0:4 - 0:6                         argument: escape_argument `2a`
 0:6 - 0:7               closing: delimiter `/`
 0:7 - 0:8         function: function
 0:7 - 0:8           print_function
@@ -4509,7 +4525,9 @@ Regular expressions distinguish characters boundaries classes and numeric escape
                   (simple_bre
                     (nondupl_bre
                       (one_char_or_coll_elem_bre
-                        (sed_character_escape)))))))
+                        (sed_character_escape
+                          (escape_introducer)
+                          (escape_argument))))))))
             (delimiter))))
       (function
         (print_function
@@ -4553,7 +4571,9 @@ Regular expressions distinguish characters boundaries classes and numeric escape
                     (sed_character_class)))
                 (ere_expression
                   (one_char_or_coll_elem_ere
-                    (sed_character_escape)))))
+                    (sed_character_escape
+                      (escape_introducer)
+                      (escape_argument))))))
             (delimiter))))
       (function
         (print_function

@@ -154,10 +154,15 @@ for (const grammar of grammars) {
   });
 
   test(`${grammar.name}: labels preserve decoded characters and invalid bytes at any length`, () => {
+    const longLabelBytes = 256;
     for (const { label, issues, pieces } of [
       { label: "Ab0._-xy", issues: [], pieces: [[0, 8]] },
       { label: "abcdefghi", issues: [], pieces: [[0, 9]] },
-      { label: "a".repeat(256), issues: [], pieces: [[0, 256]] },
+      {
+        label: "a".repeat(longLabelBytes),
+        issues: [],
+        pieces: [[0, longLabelBytes]],
+      },
       { label: "a@$b", issues: [], pieces: [[0, 4]] },
       {
         label: "é日本語",

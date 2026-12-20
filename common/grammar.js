@@ -285,7 +285,6 @@ function commandItem($, block) {
   );
 }
 
-// Explicit recursion makes cursor traversal quadratic.
 function commandList($, unit, finalItem) {
   return choice(
     seq(
@@ -574,7 +573,10 @@ function operandRules(mode) {
       ),
 
     _escaped_invalid_character: ($) =>
-      seq($._escape_prefix, invalidCharacterIssue($, "escaped_nul_character")),
+      seq(
+        $._escaped_character_prefix,
+        invalidCharacterIssue($, "escaped_nul_character"),
+      ),
 
     replacement: ($) =>
       operandAtoms(
@@ -594,11 +596,13 @@ function operandRules(mode) {
 
     matched_text_reference: ($) => $._replacement_match_reference,
 
-    replacement_backreference: ($) => $._replacement_backreference,
+    replacement_backreference: ($) =>
+      reference($, $._replacement_backreference),
 
     replacement_escaped_delimiter: ($) => $._replacement_escaped_delimiter,
 
-    replacement_escape: ($) => $._replacement_escape_sequence,
+    replacement_escape: ($) =>
+      escapeSpelling($, $._replacement_escape_sequence),
     replacement_case_conversion: ($) => $._replacement_case_conversion,
 
     escaped_newline: ($) => $._replacement_escaped_newline,
@@ -646,7 +650,7 @@ function operandRules(mode) {
 
     translation_literal: ($) => $._translate_literal,
 
-    translation_escape: ($) => $._translate_escape,
+    translation_escape: ($) => escapeSpelling($, $._translate_escape),
 
     translation_escaped_delimiter: ($) => $._translate_escaped_delimiter,
   };
@@ -682,7 +686,7 @@ function functionRules() {
 
     text_literal: ($) => $._text_literal,
 
-    text_escape: ($) => $._text_escape,
+    text_escape: ($) => escapeSpelling($, $._text_escape),
 
     text_escaped_newline: ($) => $._text_escaped_newline,
 
@@ -796,7 +800,6 @@ function editingCommandRules() {
     2: ($) => $.address_clause,
   };
 
-  // Separate address limits prevent premature GLR merging.
   const wrappers = [];
   for (const [kind, isLineTerminated] of [
     ["chainable", false],
@@ -942,7 +945,7 @@ const nonportableRangeClasses = ["character_class", "equivalence_class"];
 
 function escapedInvalidCharacter($) {
   return seq(
-    $._escape_prefix,
+    $._escaped_character_prefix,
     invalidCharacterIssue($, "escaped_invalid_regular_expression_character"),
   );
 }
@@ -987,6 +990,7 @@ function intervalExpression($, opening, closing) {
         ),
       ),
     ),
+    optional($._regex_numeric_start),
     choice(
       field("closing", regexSymbol($, "interval_close", closing)),
       issueField($, "missing_interval_close"),
@@ -1208,6 +1212,43 @@ function bracketRules() {
   };
 }
 
+function escapeSpelling($, start) {
+  return choice(
+    start,
+    seq(
+      alias(start, $.escape_introducer),
+      repeat1(field("argument", alias($._escape_argument, $.escape_argument))),
+    ),
+  );
+}
+
+function reference($, start) {
+  return seq(
+    alias(start, "\\"),
+    field("group", alias($._escape_argument, $.group_number)),
+  );
+}
+
+function encodedRegexRules(mode) {
+  const tokens = [
+    ...regexSymbolTokens(mode).filter((name) =>
+      name.startsWith("regex_encoded_"),
+    ),
+    "regex_encoded_backreference",
+    "regex_invalid_encoded_interval",
+    "regex_incomplete_encoded_interval",
+    ...(mode === "bre"
+      ? ["regex_invalid_interval_syntax", "regex_incomplete_interval_syntax"]
+      : []),
+  ];
+  return Object.fromEntries(
+    tokens.map((name) => [
+      `_${name}_spelling`,
+      ($) => escapeSpelling($, $[`_${name}`]),
+    ]),
+  );
+}
+
 function regexSymbol($, name, plain) {
   const isSpelling = typeof plain === "string";
   return choice(
@@ -1215,7 +1256,7 @@ function regexSymbol($, name, plain) {
     ...(isSpelling && plain.startsWith("\\")
       ? []
       : [alias($[`_regex_escaped_${name}`], $.escaped_delimiter)]),
-    alias($[`_regex_encoded_${name}`], $.sed_character_escape),
+    alias($[`_regex_encoded_${name}_spelling`], $.sed_character_escape),
   );
 }
 
@@ -1258,10 +1299,33 @@ function commonRegularExpressionRules() {
 
     sed_newline_escape: ($) => $._regex_newline_escape,
 
-    sed_character_escape: ($) => $._regex_character_escape,
-    sed_character_class: ($) => $._regex_character_class,
-    sed_boundary_assertion: ($) => $._regex_boundary_assertion,
-    backreference: ($) => $._regex_backreference,
+    _escaped_character_prefix: ($) => escapeSpelling($, $._escape_prefix),
+    sed_character_escape: ($) => escapeSpelling($, $._regex_character_escape),
+    sed_character_class: ($) => escapeSpelling($, $._regex_character_class),
+    sed_boundary_assertion: ($) =>
+      escapeSpelling($, $._regex_boundary_assertion),
+    backreference: ($) =>
+      choice(
+        reference($, $._regex_backreference),
+        seq(
+          alias(
+            $._regex_encoded_backreference_spelling,
+            $.sed_character_escape,
+          ),
+          field(
+            "group",
+            choice(
+              alias($._reference_number, $.group_number),
+              alias(
+                $._encoded_reference_number_spelling,
+                $.sed_character_escape,
+              ),
+            ),
+          ),
+        ),
+      ),
+    _encoded_reference_number_spelling: ($) =>
+      escapeSpelling($, $._encoded_reference_number),
 
     ...bracketRules(),
   };
@@ -1338,7 +1402,13 @@ function ereRules() {
   return {
     ...commonRegularExpressionRules(),
     extended_reg_exp: ($) =>
-      alternation($.ere_branch, regexSymbol($, "alternation_operator", "|")),
+      alternation(
+        $.ere_branch,
+        seq(
+          optional($._regex_numeric_start),
+          regexSymbol($, "alternation_operator", "|"),
+        ),
+      ),
 
     ere_branch: ($) => repeat1($.ere_expression),
 
@@ -1441,13 +1511,13 @@ function issueDefinitions(mode) {
     {
       reason: "invalid_control_escape",
       outcome: "invalid_syntax",
-      rule: ($) => $._invalid_control_escape,
+      rule: ($) => escapeSpelling($, $._invalid_control_escape),
     },
     {
       id: "incomplete_control_escape",
       reason: "invalid_control_escape",
       outcome: "incomplete_syntax",
-      rule: ($) => $._incomplete_control_escape,
+      rule: ($) => escapeSpelling($, $._incomplete_control_escape),
     },
     {
       reason: "missing_bracket_term_close",
@@ -1558,7 +1628,7 @@ function issueDefinitions(mode) {
           {
             reason: "unmatched_subexpression_close",
             outcome: "undefined_syntax",
-            rule: ($) => $._regex_unmatched_group_close,
+            rule: ($) => escapeSpelling($, $._regex_unmatched_group_close),
           },
         ]
       : []),
@@ -1568,7 +1638,10 @@ function issueDefinitions(mode) {
       rule: ($) =>
         choice(
           $._regex_invalid_interval,
-          alias($._regex_invalid_encoded_interval, $.sed_character_escape),
+          alias(
+            $._regex_invalid_encoded_interval_spelling,
+            $.sed_character_escape,
+          ),
         ),
     },
     {
@@ -1576,7 +1649,10 @@ function issueDefinitions(mode) {
       reason: "invalid_interval_character",
       outcome: "incomplete_syntax",
       rule: ($) =>
-        alias($._regex_incomplete_encoded_interval, $.sed_character_escape),
+        alias(
+          $._regex_incomplete_encoded_interval_spelling,
+          $.sed_character_escape,
+        ),
     },
     {
       reason: "unexpected_interval_separator",
@@ -1605,7 +1681,10 @@ function issueDefinitions(mode) {
             reason: "invalid_interval_syntax",
             outcome: "undefined_syntax",
             rule: ($) =>
-              alias($._regex_invalid_interval_syntax, $.sed_character_escape),
+              alias(
+                $._regex_invalid_interval_syntax_spelling,
+                $.sed_character_escape,
+              ),
           },
           {
             id: "incomplete_interval_syntax",
@@ -1613,20 +1692,20 @@ function issueDefinitions(mode) {
             outcome: "incomplete_syntax",
             rule: ($) =>
               alias(
-                $._regex_incomplete_interval_syntax,
+                $._regex_incomplete_interval_syntax_spelling,
                 $.sed_character_escape,
               ),
           },
           {
             reason: "invalid_interval_close",
             outcome: "undefined_syntax",
-            rule: ($) => $._regex_invalid_interval_close,
+            rule: ($) => escapeSpelling($, $._regex_invalid_interval_close),
           },
           {
             id: "incomplete_interval_close",
             reason: "invalid_interval_close",
             outcome: "incomplete_syntax",
-            rule: ($) => $._regex_incomplete_interval_close,
+            rule: ($) => escapeSpelling($, $._regex_incomplete_interval_close),
           },
         ]
       : [
@@ -1820,12 +1899,12 @@ function issueDefinitions(mode) {
     {
       reason: "trailing_regular_expression_backslash",
       outcome: "undefined_syntax",
-      rule: ($) => $._regex_trailing_backslash,
+      rule: ($) => escapeSpelling($, $._regex_trailing_backslash),
     },
     {
       reason: "forbidden_regular_expression_newline",
       outcome: "nonconforming_syntax",
-      rule: ($) => $._regex_forbidden_newline_escape,
+      rule: ($) => escapeSpelling($, $._regex_forbidden_newline_escape),
     },
     {
       reason: "unterminated_replacement",
@@ -1898,7 +1977,7 @@ function issueDefinitions(mode) {
     {
       reason: "incomplete_regular_expression_escape",
       outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_escape,
+      rule: ($) => escapeSpelling($, $._regex_incomplete_escape),
     },
     {
       id: "incomplete_replacement",
@@ -1982,6 +2061,10 @@ export function externalTokens(mode) {
     "regex_character_class",
     "regex_boundary_assertion",
     "regex_backreference",
+    "escape_argument",
+    "reference_number",
+    "encoded_reference_number",
+    "regex_encoded_backreference",
     "regex_incomplete_escape",
     "regex_trailing_backslash",
     "regex_forbidden_newline_escape",
@@ -2100,7 +2183,7 @@ function defineGrammar(name, mode) {
 
     conflicts: ($) => [
       [mode === "bre" ? $._bre_interval : $._ere_interval],
-      ...(mode === "ere" ? [[$.ere_branch]] : []),
+      ...(mode === "ere" ? [[$.ere_branch], [$.extended_reg_exp]] : []),
       [$._command_list],
       [$._initial_suppressing_comment_command_list],
       [$._command_unit, $._command_item],
@@ -2119,7 +2202,7 @@ function defineGrammar(name, mode) {
       ],
     ],
   };
-  const rules = sedRules(mode);
+  const rules = { ...sedRules(mode), ...encodedRegexRules(mode) };
   const issues = defineIssueRules(issueDefinitions(mode));
   return mode === "bre"
     ? grammar({ ...options, rules: { ...rules, ...breRules(), ...issues } })

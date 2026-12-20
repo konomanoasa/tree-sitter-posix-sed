@@ -622,6 +622,24 @@ const finalCaptureCases = [
     ],
   },
   {
+    name: "both reference parts are symbols and encoded backslashes retain their escape capture",
+    source: String.raw`s/\1\x5c2/\1&/`,
+    captures: [
+      [0, 1, "keyword"],
+      [1, 2, "punctuation.delimiter"],
+      [2, 3, "string.special.symbol"],
+      [3, 4, "string.special.symbol"],
+      [4, 6, "string.escape"],
+      [6, 8, "string.escape"],
+      [8, 9, "string.special.symbol"],
+      [9, 10, "punctuation.delimiter"],
+      [10, 11, "string.special.symbol"],
+      [11, 12, "string.special.symbol"],
+      [12, 13, "string.special.symbol"],
+      [13, 14, "punctuation.delimiter"],
+    ],
+  },
+  {
     name: "numeric escapes include escaped hex delimiters in both operands",
     source: "sAa\\x2\\AbA\\x4\\AA\n",
     captures: [

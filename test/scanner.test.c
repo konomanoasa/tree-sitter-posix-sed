@@ -300,7 +300,7 @@ static void test_delimiter_search_serialization_round_trip(void) {
 
 static void test_disabled_and_all_valid_scans_preserve_state(void) {
   const char *inputs[] = {"{", "\\{", "/", "p", " ", "\n", ""};
-  bool valid_symbols[ERROR_SENTINEL + 1];
+  bool valid_symbols[TOKEN_COUNT];
   for (size_t token = 0; token <= ERROR_SENTINEL; token++) {
     valid_symbols[token] = true;
   }
@@ -315,7 +315,7 @@ static void test_disabled_and_all_valid_scans_preserve_state(void) {
       MockLexer mock = make_mock_lexer(inputs[index]);
       assert(!sed_scanner_scan(&state, &mock.lexer, valid_symbols));
       assert_same_state(&expected, &state);
-      const bool disabled_symbols[ERROR_SENTINEL + 1] = {false};
+      const bool disabled_symbols[TOKEN_COUNT] = {false};
       mock = make_mock_lexer(inputs[index]);
       assert(!sed_scanner_scan(&state, &mock.lexer, disabled_symbols));
       assert_same_state(&expected, &state);
@@ -380,7 +380,7 @@ static void test_encoding_issues_preserve_construct_state(void) {
       const int32_t source[] = {encoding_issues[issue].character, 'a'};
       MockLexer mock =
         make_character_lexer(source, sizeof(source) / sizeof(source[0]));
-      bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+      bool valid_symbols[TOKEN_COUNT] = {false};
       valid_symbols[REGEX_CLASS_NAME] =
         contexts[context].term_state != REGEX_BRACKET_TERM_NONE;
 
@@ -451,7 +451,7 @@ static void test_opaque_literals_split_at_encoding_issues(void) {
         {'a', encoding_issues[issue].character, 'b', '\n'};
       MockLexer mock =
         make_character_lexer(source, sizeof(source) / sizeof(source[0]));
-      bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+      bool valid_symbols[TOKEN_COUNT] = {false};
       valid_symbols[contexts[context].literal] = true;
       valid_symbols[INVALID_CHARACTER] = true;
       valid_symbols[NUL_CHARACTER] = true;
@@ -494,7 +494,7 @@ static void test_escape_prefixes_stop_before_encoding_issues(void) {
       const int32_t source[] = {'\\', encoding_issues[issue].character, 'a'};
       MockLexer mock =
         make_character_lexer(source, sizeof(source) / sizeof(source[0]));
-      bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+      bool valid_symbols[TOKEN_COUNT] = {false};
       valid_symbols[ESCAPE_PREFIX] = true;
       valid_symbols[INVALID_CHARACTER] = true;
       valid_symbols[NUL_CHARACTER] = true;
@@ -517,7 +517,7 @@ static void test_unexpected_text_after_failed_blank_recovery(void) {
   MockLexer mock =
     make_character_lexer(source, sizeof(source) / sizeof(source[0]));
   ScannerState state = {0};
-  bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[MISSING_ADDRESS_SEPARATOR_MARKER] = true;
   valid_symbols[UNEXPECTED_COMMAND_TEXT] = true;
   valid_symbols[INVALID_CHARACTER] = true;
@@ -550,7 +550,7 @@ static void test_substitution_flags_precede_unexpected_text(void) {
     ScannerState state = {0};
     ScannerState initial = state;
     MockLexer mock = make_mock_lexer(sources[index]);
-    bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[INVALID_SUBSTITUTION_FLAG] = true;
     valid_symbols[UNEXPECTED_COMMAND_TEXT] = true;
 
@@ -586,7 +586,7 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
     state.regex_state = REGEX_BRACKET_FIRST;
     state.regex_position = REGEX_AFTER_ATOM;
     MockLexer opening = make_mock_lexer(cases[index].opening_source);
-    bool opening_symbols[ERROR_SENTINEL + 1] = {false};
+    bool opening_symbols[TOKEN_COUNT] = {false};
     opening_symbols[cases[index].opening_symbol] = true;
     TSSymbol symbol = ERROR_SENTINEL;
 
@@ -613,7 +613,7 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
     assert_same_state(&state, &deserialized);
 
     MockLexer closing = make_mock_lexer(cases[index].closing_source);
-    bool closing_symbols[ERROR_SENTINEL + 1] = {false};
+    bool closing_symbols[TOKEN_COUNT] = {false};
     closing_symbols[cases[index].closing_symbol] = true;
     symbol = ERROR_SENTINEL;
 
@@ -651,7 +651,7 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
   state.regex_state = REGEX_BRACKET_FIRST;
   state.regex_position = REGEX_AFTER_ATOM;
   MockLexer opening = make_mock_lexer("[x");
-  bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[REGEX_BRACKET_LITERAL] = true;
   TSSymbol symbol = ERROR_SENTINEL;
 
@@ -694,7 +694,7 @@ static void test_bracket_term_payload_owns_embedded_closing_brackets(void) {
     state.regex_bracket_term_state = cases[index].term_state;
     state.regex_bracket_term_has_content = cases[index].has_content;
     MockLexer mock = make_mock_lexer(cases[index].source);
-    bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[index].expected] = true;
     TSSymbol symbol = ERROR_SENTINEL;
 
@@ -738,7 +738,7 @@ static void test_regex_closers_at_source_boundaries(void) {
       .regex_group_depth = cases[index].in_interval ? 0 : 1,
     };
     MockLexer mock = make_mock_lexer(cases[index].source);
-    bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[REGEX_INCOMPLETE_INTERVAL] = cases[index].in_interval;
     valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = cases[index].in_interval;
     valid_symbols[REGEX_INCOMPLETE_GROUP] = !cases[index].in_interval;
@@ -761,7 +761,7 @@ static void test_numeric_escape_lookahead_preserves_interval_marks(void) {
   };
   ScannerState initial = state;
   MockLexer mock = make_mock_lexer("\\d49\\x3\\55");
-  bool valid_symbols[ERROR_SENTINEL + 1] = {
+  bool valid_symbols[TOKEN_COUNT] = {
     [REGEX_NUMERIC_START] = true,
     [REGEX_MISSING_INTERVAL_CLOSE] = true,
     [REGEX_ENCODED_DUP_COUNT] = true,
@@ -777,15 +777,33 @@ static void test_numeric_escape_lookahead_preserves_interval_marks(void) {
   valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = false;
   assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
   assert(mock.lexer.result_symbol == REGEX_ENCODED_DUP_COUNT);
-  assert(mock.mark == 4 && mock.offset == 5);
+  assert(mock.mark == 2 && mock.offset == 5);
+  char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE] = {0};
+  unsigned length = serialize_state(&state, buffer);
+  sed_scanner_deserialize(&state, buffer, length);
+  valid_symbols[ESCAPE_ARGUMENT] = true;
+  mock_resume_at_token_end(&mock);
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == ESCAPE_ARGUMENT && mock.mark == 4);
   assert_same_state(&initial, &state);
 
   mock_resume_at_token_end(&mock);
   valid_symbols[REGEX_NUMERIC_START] = true;
   valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = true;
   assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == REGEX_NUMERIC_START && mock.mark == 4);
+  valid_symbols[REGEX_NUMERIC_START] = false;
+  valid_symbols[REGEX_MISSING_INTERVAL_CLOSE] = false;
+  mock_resume_at_token_end(&mock);
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
   assert(mock.lexer.result_symbol == REGEX_ENCODED_DUP_COUNT);
-  assert(mock.mark == 9 && mock.offset == 9);
+  assert(mock.mark == 6 && mock.offset == 9);
+  mock_resume_at_token_end(&mock);
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == ESCAPE_ARGUMENT && mock.mark == 7);
+  mock_resume_at_token_end(&mock);
+  assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
+  assert(mock.lexer.result_symbol == ESCAPE_ARGUMENT && mock.mark == 9);
   assert_same_state(&initial, &state);
 }
 
@@ -798,7 +816,7 @@ static void test_empty_group_only_requires_a_closer(void) {
     .regex_group_depth = 1,
   };
   MockLexer mock = make_mock_lexer("");
-  bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[REGEX_INCOMPLETE_GROUP] = true;
   valid_symbols[REGEX_UNCLOSED_GROUP] = true;
 
@@ -825,7 +843,7 @@ static void test_brace_leading_blanks_require_a_closer(void) {
     ScannerState state = {0};
     ScannerState initial = state;
     MockLexer mock = make_mock_lexer(cases[index].source);
-    bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[BRACE_LEADING_BLANKS] = true;
     valid_symbols[MISSING_CLOSING_BRACE_MARKER] = cases[index].missing_closer;
 
@@ -870,7 +888,7 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
       .regex_in_interval = true,
     };
     MockLexer mock = make_mock_lexer(cases[index].source);
-    bool valid_symbols[ERROR_SENTINEL + 1] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[REGEX_DUP_COUNT] = !cases[index].has_minimum;
     valid_symbols[REGEX_INTERVAL_CLOSE] = cases[index].has_minimum;
     valid_symbols[REGEX_MISSING_INTERVAL_MINIMUM] = !cases[index].has_minimum;
