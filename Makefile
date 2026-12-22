@@ -1,5 +1,5 @@
 NAME := tree-sitter-posix-sed
-VERSION := 0.10.0
+VERSION := 0.10.1
 DESCRIPTION := Tree-sitter grammars for POSIX sed.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-posix-sed
 
