@@ -18,6 +18,7 @@ const diagnosticTimeoutMs = 180_000;
 const commandOutputLimitBytes = 64 * 1024 * 1024;
 
 const warnings = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
+const binding = "test/c/bindings.test.c";
 const scannerContract = join(root, "test", "scanner.test.c");
 
 const variants = grammars.map((grammar) => {
@@ -160,10 +161,25 @@ function checkExternalTokenOrder(clang, directory, src) {
 }
 
 function checkDiagnostics(clang, clangd, sources) {
-  for (const source of sources)
+  for (const source of sources) {
+    const env = { ...process.env };
+    if (source === binding) {
+      const include = run(
+        "pkg-config",
+        ["--variable=includedir", "tree-sitter"],
+        {
+          stdio: "pipe",
+        },
+      ).stdout.trim();
+      env.CPATH = [join(root, "bindings/c"), include, env.CPATH]
+        .filter(Boolean)
+        .join(delimiter);
+    }
     run(clangd, ["--log=error", "--tweaks=", `--check=${source}`], {
+      env,
       timeout: diagnosticTimeoutMs,
     });
+  }
   for (const variant of variants) {
     const flags = [
       "-std=c17",
@@ -220,8 +236,16 @@ function main(args) {
   }
   const sources = [
     ...new Set([
+      "bindings/c/tree_sitter/tree-sitter-posix-sed.h",
+      "bindings/go/posix_sed_ere_parser.c",
+      "bindings/go/posix_sed_ere_scanner.c",
+      "bindings/go/posix_sed_parser.c",
+      "bindings/go/posix_sed_scanner.c",
+      "bindings/swift/posix_sed.h",
+
       ...variants.flatMap((variant) => variant.headers),
       ...variants.map((variant) => variant.source),
+      binding,
       scannerContract,
     ]),
   ];

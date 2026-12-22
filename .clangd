@@ -44,6 +44,15 @@ CompileFlags:
 ---
 If:
   PathMatch:
+    - bindings/go/.*scanner\.c
+CompileFlags:
+  Add:
+    - -I../../src
+    - -ferror-limit=0
+
+---
+If:
+  PathMatch:
     - bindings/node/.*\.cc
 CompileFlags:
   CompilationDatabase: build/Release
