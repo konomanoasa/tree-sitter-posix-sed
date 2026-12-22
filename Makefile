@@ -9,7 +9,7 @@ DATADIR ?= $(PREFIX)/share
 INCLUDEDIR ?= $(PREFIX)/include
 LIBDIR ?= $(PREFIX)/lib
 PCLIBDIR ?= $(LIBDIR)/pkgconfig
-TS ?= tree-sitter
+NODE ?= node
 
 BUILD := bindings/c/build
 OBJECTS := $(BUILD)/posix_sed_parser.o $(BUILD)/posix_sed_scanner.o \
@@ -74,8 +74,8 @@ install: all
 	install -m644 $(PC) "$(DESTDIR)$(PCLIBDIR)/$(NAME).pc"
 	install -m644 $(STATIC) "$(DESTDIR)$(LIBDIR)/lib$(NAME).a"
 	install -d "$(DESTDIR)$(QUERYDIR)/posix_sed" "$(DESTDIR)$(QUERYDIR)/posix_sed_ere"
-	install -m644 queries/highlights.scm "$(DESTDIR)$(QUERYDIR)/posix_sed/highlights.scm"
-	install -m644 posix_sed_ere/queries/highlights.scm "$(DESTDIR)$(QUERYDIR)/posix_sed_ere/highlights.scm"
+	install -m644 queries/posix_sed/highlights.scm "$(DESTDIR)$(QUERYDIR)/posix_sed/highlights.scm"
+	install -m644 queries/posix_sed_ere/highlights.scm "$(DESTDIR)$(QUERYDIR)/posix_sed_ere/highlights.scm"
 ifdef SONAME
 	install -m755 $(BUILD)/$(SHARED) "$(DESTDIR)$(LIBDIR)/$(VERSIONED)"
 	ln -sf $(VERSIONED) "$(DESTDIR)$(LIBDIR)/$(SONAME)"
@@ -100,4 +100,4 @@ clean:
 	$(RM) $(OBJECTS) $(STATIC) $(BUILD)/$(SHARED) $(BUILD)/$(SHARED).a $(PC)
 
 test:
-	$(TS) test
+	$(NODE) scripts/tree-sitter.js test-corpus --rebuild

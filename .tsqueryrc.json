@@ -1,9 +1,6 @@
 {
   "parser_install_directories": ["parsers"],
-  "language_retrieval_patterns": ["(posix_sed_ere)/queries/[^/]+[.]scm$"],
-  "parser_aliases": {
-    "posix-sed": "posix_sed"
-  },
+  "language_retrieval_patterns": ["queries/([^/]+)/[^/]+[.]scm$"],
   "valid_captures": {
     "highlights": {
       "attribute": "Annotations",

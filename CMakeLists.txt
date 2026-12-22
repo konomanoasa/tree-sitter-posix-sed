@@ -56,7 +56,10 @@ configure_file(bindings/c/tree-sitter-posix-sed.pc.in tree-sitter-posix-sed.pc @
 install(TARGETS tree-sitter-posix-sed)
 install(FILES bindings/c/tree_sitter/tree-sitter-posix-sed.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/tree_sitter")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-posix-sed.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-install(FILES queries/highlights.scm DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed")
-install(FILES posix_sed_ere/queries/highlights.scm DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed_ere")
+install(FILES queries/posix_sed/highlights.scm DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed")
+install(FILES queries/posix_sed_ere/highlights.scm DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed_ere")
 
-add_custom_target(ts-test COMMAND tree-sitter test WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+add_custom_target(ts-test
+  COMMAND node scripts/tree-sitter.js test-corpus --rebuild
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)

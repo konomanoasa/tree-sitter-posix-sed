@@ -7,19 +7,19 @@ final class TreeSitterPosixSedTests: XCTestCase {
   func testPosixSedHighlightsKeyword() throws {
     try checkHighlights(
       Language(language: tree_sitter_posix_sed()), source: "/a\\+/p",
-      resources: "TreeSitterPosixSedParser",
+      grammar: "posix_sed",
       ranges: [NSRange(location: 5, length: 1)])
   }
 
   func testPosixSedEreHighlightsKeyword() throws {
     try checkHighlights(
       Language(language: tree_sitter_posix_sed_ere()), source: "/a+/p",
-      resources: "TreeSitterPosixSedEreParser",
+      grammar: "posix_sed_ere",
       ranges: [NSRange(location: 4, length: 1)])
   }
 
   private func checkHighlights(
-    _ language: Language, source: String, resources: String, ranges: [NSRange]
+    _ language: Language, source: String, grammar: String, ranges: [NSRange]
   ) throws {
     let parser = Parser()
     try parser.setLanguage(language)
@@ -30,7 +30,7 @@ final class TreeSitterPosixSedTests: XCTestCase {
     XCTAssertEqual(root.range, NSRange(location: 0, length: source.utf16.count))
 
     let query = try Query(
-      language: language, data: bundledHighlights(for: resources))
+      language: language, data: bundledHighlights(for: grammar))
     let highlights = query.execute(in: tree).resolve(
       with: .init(string: source)
     ).highlights()
@@ -38,7 +38,7 @@ final class TreeSitterPosixSedTests: XCTestCase {
     XCTAssertEqual(matches, ranges)
   }
 
-  private func bundledHighlights(for target: String) throws -> Data {
+  private func bundledHighlights(for grammar: String) throws -> Data {
     #if os(macOS)
       let runner = Bundle(for: Self.self).bundleURL
     #else
@@ -48,6 +48,7 @@ final class TreeSitterPosixSedTests: XCTestCase {
     let products = runner.deletingLastPathComponent()
     let entries = try FileManager.default.contentsOfDirectory(
       at: products, includingPropertiesForKeys: nil)
+    let target = "TreeSitterPosixSed"
     let resources = try XCTUnwrap(
       entries.first {
         $0.deletingPathExtension().lastPathComponent.hasSuffix("_\(target)")
@@ -55,6 +56,7 @@ final class TreeSitterPosixSedTests: XCTestCase {
       "Missing \(target) resources in \(products.path)")
     let root = Bundle(url: resources)?.resourceURL ?? resources
     return try Data(
-      contentsOf: root.appendingPathComponent("queries/highlights.scm"))
+      contentsOf: root.appendingPathComponent(
+        "queries/\(grammar)/highlights.scm"))
   }
 }

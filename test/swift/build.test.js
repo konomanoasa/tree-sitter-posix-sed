@@ -22,6 +22,12 @@ test("a Swift package uses all public grammars and their highlights from the npm
   if (referencePlatform) {
     assert.equal(manifest.name, "TreeSitterPosixSed");
     assert.equal(manifest.cLanguageStandard, "c17");
+    const libraries = manifest.targets.filter(({ type }) => type === "regular");
+    assert.equal(libraries.length, 1);
+    assert.equal(libraries[0].name, manifest.name);
+    assert.deepEqual(libraries[0].resources, [
+      { path: "queries", rule: { copy: {} } },
+    ]);
   }
   const runtime = manifest.dependencies
     .flatMap(({ sourceControl }) => sourceControl)

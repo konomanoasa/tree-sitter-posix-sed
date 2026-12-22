@@ -28,19 +28,16 @@ build-backend = "setuptools.build_meta"
 include-package-data = false
 packages = [
     "tree_sitter_posix_sed",
-    "tree_sitter_posix_sed.queries_posix_sed",
-    "tree_sitter_posix_sed.queries_posix_sed_ere",
+    "tree_sitter_posix_sed.queries",
 ]
 
 [tool.setuptools.package-dir]
 tree_sitter_posix_sed = "bindings/python"
-"tree_sitter_posix_sed.queries_posix_sed" = "queries"
-"tree_sitter_posix_sed.queries_posix_sed_ere" = "posix_sed_ere/queries"
+"tree_sitter_posix_sed.queries" = "queries"
 
 [tool.setuptools.package-data]
 tree_sitter_posix_sed = ["*.pyi", "py.typed"]
-"tree_sitter_posix_sed.queries_posix_sed" = ["*.scm"]
-"tree_sitter_posix_sed.queries_posix_sed_ere" = ["*.scm"]
+"tree_sitter_posix_sed.queries" = ["*/*.scm"]
 
 [tool.setuptools.data-files]
 "share/doc/konomanoasa-tree-sitter-posix-sed" = ["PARSING_POLICY.md"]
@@ -76,12 +73,11 @@ cache-keys = [
     { file = "README.md" },
     { file = "bindings/python/*" },
     { file = "common/*.h" },
-    { file = "posix_sed_ere/queries/*.scm" },
     { file = "posix_sed_ere/src/*.c" },
     { file = "posix_sed_ere/src/*.h" },
     { file = "posix_sed_ere/src/tree_sitter/*.h" },
     { file = "pyproject.toml" },
-    { file = "queries/*.scm" },
+    { file = "queries/*/*.scm" },
     { file = "setup.py" },
     { file = "src/*.c" },
     { file = "src/*.h" },

@@ -224,35 +224,29 @@ function copyFiles(paths, destinationRoot) {
 }
 
 function testCorpus(runner, args) {
-  const update = args.some(
-    (arg) => arg === "--update" || /^-[dD0rh]*u/.test(arg),
-  );
   if (
-    !update &&
     args.some(
       (arg) =>
-        ["--debug-graph", "--open-log"].includes(arg) || /^-[d0rh]*D/.test(arg),
+        ["--debug-graph", "--open-log"].includes(arg) ||
+        /^-[d0rhu]*D/.test(arg),
     )
   ) {
     throw new Error("Use tree-sitter test directly to keep debug output.");
   }
-  const cwd = update ? root : join(runner.directory, "corpus");
-  if (!update) {
-    copyFiles(
-      [
-        "package.json",
-        ...grammars.flatMap(({ path, externalFiles, highlights }) => [
-          join(path, "grammar.js"),
-          join(path, "src"),
-          ...externalFiles,
-          ...highlights,
-        ]),
-        "test/corpus",
-        "tree-sitter.json",
-      ],
-      cwd,
-    );
-  }
+  const cwd = join(runner.directory, "corpus");
+  copyFiles(
+    [
+      "package.json",
+      ...grammars.flatMap(({ path, externalFiles }) => [
+        join(path, "grammar.js"),
+        join(path, "src"),
+        ...externalFiles,
+      ]),
+      "tree-sitter.json",
+    ],
+    cwd,
+  );
+  symlinkSync(join(root, "test"), join(cwd, "test"), "junction");
   return resultStatus(runner.run(["test", ...args], { cwd, stdio: "inherit" }));
 }
 
@@ -282,40 +276,23 @@ function fuzzParsers(runner, args) {
 }
 
 function checkQueries() {
-  const configuration = JSON.parse(
-    readFileSync(join(root, ".tsqueryrc.json"), "utf8"),
+  const result = spawnSync(
+    "ts_query_ls",
+    [
+      "check",
+      "--format",
+      "--config",
+      readFileSync(join(root, ".tsqueryrc.json"), "utf8"),
+      "queries",
+    ],
+    {
+      cwd: root,
+      timeout: queryTimeoutMs,
+      killSignal: "SIGKILL",
+      stdio: "inherit",
+    },
   );
-  for (const grammar of grammars) {
-    const parserAliases = { ...configuration.parser_aliases };
-    for (const { name } of grammars) {
-      if (name === grammar.name) delete parserAliases[name];
-      else parserAliases[name] = grammar.name;
-    }
-    const directories = [...new Set(grammar.highlights.map(dirname))];
-    const settings = { ...configuration, parser_aliases: parserAliases };
-    const result = spawnSync(
-      "ts_query_ls",
-      [
-        "check",
-        "--format",
-        "--config",
-        JSON.stringify(settings),
-        ...directories,
-      ],
-      {
-        cwd: root,
-        encoding: "utf8",
-        timeout: queryTimeoutMs,
-        killSignal: "SIGKILL",
-      },
-    );
-    process.stdout.write(result.stdout ?? "");
-    process.stderr.write(result.stderr ?? "");
-    const status = resultStatus(result, "ts_query_ls");
-    if (status !== 0) return status;
-    console.log(`${grammar.name}: reference queries passed`);
-  }
-  return 0;
+  return resultStatus(result, "ts_query_ls");
 }
 
 function main(args) {

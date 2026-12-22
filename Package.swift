@@ -6,21 +6,6 @@ import PackageDescription
 let testFiles = try FileManager.default.contentsOfDirectory(
   atPath: "\(Context.packageDirectory)/test/swift")
 
-let parsers = [
-  (name: "TreeSitterPosixSedParser", path: "."),
-  (name: "TreeSitterPosixSedEreParser", path: "posix_sed_ere"),
-]
-
-let parserTargets = parsers.map {
-  Target.target(
-    name: $0.name,
-    path: $0.path,
-    sources: ["src/parser.c"],
-    resources: [.copy("queries")],
-    publicHeadersPath: "src/tree_sitter"
-  )
-}
-
 let package = Package(
   name: "TreeSitterPosixSed",
   products: [
@@ -33,13 +18,15 @@ let package = Package(
   targets: [
     .target(
       name: "TreeSitterPosixSed",
-      dependencies: parsers.map { .target(name: $0.name) },
       path: ".",
-      sources: parsers.map { "\($0.path)/src/scanner.c" },
+      sources: [
+        "src/parser.c", "src/scanner.c",
+        "posix_sed_ere/src/parser.c", "posix_sed_ere/src/scanner.c",
+      ],
+      resources: [.copy("queries")],
       publicHeadersPath: "bindings/swift",
       cSettings: [.headerSearchPath("src")]
-    )
-  ] + parserTargets + [
+    ),
     .testTarget(
       name: "TreeSitterPosixSedTests",
       dependencies: [
@@ -48,7 +35,7 @@ let package = Package(
       ],
       path: "test/swift",
       exclude: testFiles.filter { $0.hasSuffix(".js") }
-    )
+    ),
   ],
   cLanguageStandard: .c17
 )
