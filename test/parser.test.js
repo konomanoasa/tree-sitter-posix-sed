@@ -2455,6 +2455,45 @@ const unspecifiedEscapeCases = [
     issues: ["undefined_syntax/leading_duplication_symbol"],
   },
   {
+    name: "ERE alternatives can start with a numeric escape or a backreference",
+    languages: ["posix_sed_ere"],
+    source: "s/(a)|\\x61|\\1/b/",
+    nodes: [
+      ["ere_branch", 2, 5],
+      ["ere_branch", 3, 4],
+      ["ere_branch", 6, 10],
+      ["sed_character_escape", 6, 10],
+      ["ere_branch", 11, 13],
+      ["backreference", 11, 13],
+    ],
+  },
+  {
+    name: "an encoded ERE separator and group close leave empty alternatives empty",
+    languages: ["posix_sed_ere"],
+    source: "s/(a|\\x7c\\x29/b/",
+    nodes: [
+      ["ere_branch", 2, 13],
+      ["ere_branch", 3, 4],
+      ["sed_character_escape", 5, 9],
+      ["sed_character_escape", 9, 13],
+    ],
+    fields: [[9, "closing"]],
+  },
+  {
+    name: "an incomplete control escape after ERE alternation keeps both diagnostics",
+    languages: ["posix_sed_ere"],
+    source: "s^|\\c",
+    nodes: [
+      ["ere_branch", 3, 5],
+      ["invalid_control_escape", 3, 5],
+      ["unterminated_regular_expression", 5, 5],
+    ],
+    issues: [
+      "incomplete_syntax/invalid_control_escape",
+      "incomplete_syntax/unterminated_regular_expression",
+    ],
+  },
+  {
     name: "an encoded ERE group close leaves the next escape outside the group",
     languages: ["posix_sed_ere"],
     source: String.raw`s5(^\d41\q5X5`,

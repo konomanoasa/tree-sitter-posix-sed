@@ -603,6 +603,21 @@ const explicitConvergenceCases = [
     ],
   },
   {
+    name: "an encoded ERE separator or group close becomes a branch operand",
+    scope: "source.posix_sed.ere",
+    source: "s/(a|\\x61)/b/",
+    histories: [
+      {
+        source: "s/(a|\\x7c)/b/",
+        edits: [{ byte: 7, deleteBytes: 2, insert: "61" }],
+      },
+      {
+        source: "s/(a|\\x29)/b/",
+        edits: [{ byte: 7, deleteBytes: 2, insert: "61" }],
+      },
+    ],
+  },
+  {
     name: "unmatched BRE subexpression close",
     scope: "source.posix_sed",
     source: "/\\)/p\n",

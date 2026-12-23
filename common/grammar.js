@@ -777,20 +777,11 @@ function functionRules() {
   return rules;
 }
 
-function commandTail($, nonempty = false) {
-  const encoding = issueField($, "invalid_encoding");
-  const text = issueFields(
-    $,
-    "unexpected_command_text",
-    "incomplete_command_text",
-  );
-  return nonempty
-    ? choice(seq(repeat1(encoding), optional(text)), text)
-    : seq(repeat(encoding), optional(text));
-}
-
 function unknownFunction($, ...ids) {
-  return seq(issueFields($, ...ids, "invalid_encoding"), commandTail($));
+  return seq(
+    issueFields($, ...ids, "invalid_encoding"),
+    optional($._command_tail),
+  );
 }
 
 function editingCommandRules() {
@@ -860,17 +851,28 @@ function editingCommandRules() {
   }
 
   const rules = {
+    _command_tail: ($) => {
+      const text = issueFields(
+        $,
+        "unexpected_command_text",
+        "incomplete_command_text",
+      );
+      return choice(
+        seq(repeat1(issueField($, "invalid_encoding")), optional(text)),
+        text,
+      );
+    },
     _chainable_editing_command: ($) =>
-      seq(addressedForms($, "chainable"), commandTail($)),
+      seq(addressedForms($, "chainable"), optional($._command_tail)),
 
     _block_editing_command: ($) => addressedForms($, "block"),
     _label_editing_command: ($) => addressedForms($, "label"),
 
     _tailed_block_editing_command: ($) =>
-      seq(addressedForms($, "block"), commandTail($, true)),
+      seq(addressedForms($, "block"), $._command_tail),
 
     _line_terminated_editing_command: ($) =>
-      seq(addressedForms($, "line_terminated"), commandTail($)),
+      seq(addressedForms($, "line_terminated"), optional($._command_tail)),
 
     _recovered_line_terminated_editing_command: ($) =>
       seq(
@@ -957,7 +959,7 @@ function intervalSeparator($) {
   );
 }
 
-function intervalExpression($, opening, closing) {
+function intervalHead($, opening) {
   const piece = (name) =>
     seq(
       optional($._regex_numeric_start),
@@ -990,18 +992,27 @@ function intervalExpression($, opening, closing) {
         ),
       ),
     ),
-    optional($._regex_numeric_start),
-    choice(
-      field("closing", regexSymbol($, "interval_close", closing)),
-      issueField($, "missing_interval_close"),
-      issueField($, "incomplete_interval"),
-      ...(opening === "\\{"
-        ? [
-            issueField($, "invalid_interval_close"),
-            issueField($, "incomplete_interval_close"),
-          ]
-        : []),
-    ),
+  );
+}
+
+function intervalExpression($, closing) {
+  return seq(
+    $._interval_head,
+    choice(intervalClose($, closing), $._marked_interval_close),
+  );
+}
+
+function intervalClose($, closing) {
+  return choice(
+    field("closing", regexSymbol($, "interval_close", closing)),
+    issueField($, "missing_interval_close"),
+    issueField($, "incomplete_interval"),
+    ...(closing === "\\}"
+      ? [
+          issueField($, "invalid_interval_close"),
+          issueField($, "incomplete_interval_close"),
+        ]
+      : []),
   );
 }
 
@@ -1053,19 +1064,23 @@ function subexpression($, opening, body, closing) {
   return seq(
     field("opening", regexSymbol($, "group_open", opening)),
     optional(field("body", body)),
-    ...(closing === ")" ? [optional($._regex_numeric_start)] : []),
-    choice(
-      field("closing", regexSymbol($, "group_close", closing)),
-      issueField($, "unclosed_subexpression"),
-      issueField($, "incomplete_unclosed_subexpression"),
-    ),
+    closing === ")"
+      ? choice(groupClose($, closing), $._marked_group_close)
+      : groupClose($, closing),
+  );
+}
+
+function groupClose($, closing) {
+  return choice(
+    field("closing", regexSymbol($, "group_close", closing)),
+    issueField($, "unclosed_subexpression"),
+    issueField($, "incomplete_unclosed_subexpression"),
   );
 }
 
 function bracketExpression($, ambiguous) {
   return seq(
-    field("opening", regexSymbol($, "bracket_open", "[")),
-    bracketListBody($, choice($.matching_list, $.nonmatching_list)),
+    $._bracket_body,
     ...(ambiguous ? [$._ambiguous_bracket_expression_marker] : []),
     choice(
       field("closing", alias($._regex_bracket_close, "]")),
@@ -1093,15 +1108,14 @@ function nonportableRangeRules() {
 
 function bracketRules() {
   return {
+    _bracket_body: ($) =>
+      seq(
+        field("opening", regexSymbol($, "bracket_open", "[")),
+        bracketListBody($, choice($.matching_list, $.nonmatching_list)),
+      ),
     bracket_expression: ($) => bracketExpression($, false),
 
     _ambiguous_bracket_expression: ($) => bracketExpression($, true),
-
-    _bracket_expression: ($) =>
-      choice(
-        $.bracket_expression,
-        issueField($, "ambiguous_bracket_expression"),
-      ),
 
     matching_list: ($) => $.bracket_list,
 
@@ -1282,7 +1296,8 @@ function oneCharOrCollElem($, ...additional) {
     $.sed_character_class,
     $.sed_boundary_assertion,
     regexSymbol($, "period", "."),
-    $._bracket_expression,
+    $.bracket_expression,
+    issueField($, "ambiguous_bracket_expression"),
     ...additional,
   );
 }
@@ -1331,18 +1346,21 @@ function commonRegularExpressionRules() {
   };
 }
 
-function alternation(branch, operator) {
-  return choice(
-    branch,
-    seq(optional(branch), repeat1(seq(operator, optional(branch)))),
-  );
+function alternation(branch, alternative) {
+  return choice(branch, seq(optional(branch), repeat1(alternative)));
 }
 
 function breRules() {
   return {
     ...commonRegularExpressionRules(),
     basic_reg_exp: ($) =>
-      alternation($.bre_branch, regexSymbol($, "alternation_operator", "\\|")),
+      alternation(
+        $.bre_branch,
+        seq(
+          regexSymbol($, "alternation_operator", "\\|"),
+          optional($.bre_branch),
+        ),
+      ),
 
     bre_branch: ($) => repeat1($.bre_expression),
 
@@ -1391,24 +1409,28 @@ function breRules() {
             regexSymbol($, "zero_or_one", "\\?"),
           ),
         ),
-        $._bre_interval,
+        intervalExpression($, "\\}"),
       ),
 
-    _bre_interval: ($) => intervalExpression($, "\\{", "\\}"),
+    _interval_head: ($) => intervalHead($, "\\{"),
+    _marked_interval_close: ($) =>
+      seq($._regex_numeric_start, intervalClose($, "\\}")),
   };
 }
 
 function ereRules() {
   return {
     ...commonRegularExpressionRules(),
-    extended_reg_exp: ($) =>
-      alternation(
-        $.ere_branch,
-        seq(
-          optional($._regex_numeric_start),
-          regexSymbol($, "alternation_operator", "|"),
-        ),
+    extended_reg_exp: ($) => alternation($.ere_branch, $._ere_alternative),
+
+    _ere_alternative: ($) =>
+      seq(
+        optional($._regex_numeric_start),
+        regexSymbol($, "alternation_operator", "|"),
+        optional($.ere_branch),
       ),
+
+    _marked_group_close: ($) => seq($._regex_numeric_start, groupClose($, ")")),
 
     ere_branch: ($) => repeat1($.ere_expression),
 
@@ -1441,7 +1463,7 @@ function ereRules() {
               regexSymbol($, "zero_or_one", "?"),
             ),
           ),
-          $._ere_interval,
+          intervalExpression($, "}"),
         ),
         optional(
           field(
@@ -1451,7 +1473,9 @@ function ereRules() {
         ),
       ),
 
-    _ere_interval: ($) => intervalExpression($, "{", "}"),
+    _interval_head: ($) => intervalHead($, "{"),
+    _marked_interval_close: ($) =>
+      seq($._regex_numeric_start, intervalClose($, "}")),
 
     repetition_modifier: ($) => $._regex_repetition_modifier,
   };
@@ -2182,8 +2206,10 @@ function defineGrammar(name, mode) {
     extras: () => [],
 
     conflicts: ($) => [
-      [mode === "bre" ? $._bre_interval : $._ere_interval],
-      ...(mode === "ere" ? [[$.ere_branch], [$.extended_reg_exp]] : []),
+      [$._interval_head],
+      ...(mode === "ere"
+        ? [[$.ere_branch], [$.extended_reg_exp], [$._ere_alternative]]
+        : []),
       [$._command_list],
       [$._initial_suppressing_comment_command_list],
       [$._command_unit, $._command_item],
