@@ -1,91 +1,44 @@
 const functionDefinitions = [
   { rule: "block_function", spelling: "{", form: "block" },
-  {
-    rule: "append_function",
-    spelling: "a",
-    form: "text",
-    maxAddresses: 1,
-    lineTerminated: true,
-  },
-  {
-    rule: "branch_function",
-    spelling: "b",
-    form: "optionalLabel",
-    labelTerminated: true,
-  },
-  {
-    rule: "change_function",
-    spelling: "c",
-    form: "text",
-    lineTerminated: true,
-  },
+  { rule: "append_function", spelling: "a", form: "text" },
+  { rule: "branch_function", spelling: "b", form: "optionalLabel" },
+  { rule: "change_function", spelling: "c", form: "text" },
   { rule: "delete_function", spelling: "d" },
   { rule: "delete_first_line_function", spelling: "D" },
   { rule: "get_function", spelling: "g" },
   { rule: "get_append_function", spelling: "G" },
   { rule: "hold_function", spelling: "h" },
   { rule: "hold_append_function", spelling: "H" },
-  {
-    rule: "insert_function",
-    spelling: "i",
-    form: "text",
-    maxAddresses: 1,
-    lineTerminated: true,
-  },
+  { rule: "insert_function", spelling: "i", form: "text" },
   { rule: "list_function", spelling: "l" },
   { rule: "next_function", spelling: "n" },
   { rule: "next_append_function", spelling: "N" },
   { rule: "print_function", spelling: "p" },
   { rule: "print_first_line_function", spelling: "P" },
-  { rule: "quit_function", spelling: "q", maxAddresses: 1 },
-  {
-    rule: "read_function",
-    spelling: "r",
-    form: "rfile",
-    maxAddresses: 1,
-    lineTerminated: true,
-  },
+  { rule: "quit_function", spelling: "q" },
+  { rule: "read_function", spelling: "r", form: "rfile" },
   { rule: "substitute_function", spelling: "s", form: "substitute" },
-  {
-    rule: "_write_substitute_function",
-    spelling: "s",
-    form: "substitute",
-    lineTerminated: true,
-  },
-  {
-    rule: "test_function",
-    spelling: "t",
-    form: "optionalLabel",
-    labelTerminated: true,
-  },
-  {
-    rule: "write_function",
-    spelling: "w",
-    form: "wfile",
-    lineTerminated: true,
-  },
+  { rule: "write_substitute_function", spelling: "s", form: "writeSubstitute" },
+  { rule: "test_function", spelling: "t", form: "optionalLabel" },
+  { rule: "write_function", spelling: "w", form: "wfile" },
   { rule: "exchange_function", spelling: "x" },
   { rule: "translate_function", spelling: "y", form: "translate" },
-  {
-    rule: "label_function",
-    spelling: ":",
-    form: "requiredLabel",
-    maxAddresses: 0,
-    labelTerminated: true,
-  },
-  {
-    rule: "line_number_function",
-    spelling: "=",
-    maxAddresses: 1,
-  },
-  {
-    rule: "comment_function",
-    spelling: "#",
-    form: "comment",
-    maxAddresses: 0,
-    lineTerminated: true,
-  },
+  { rule: "label_function", spelling: ":", form: "requiredLabel" },
+  { rule: "line_number_function", spelling: "=" },
+  { rule: "comment_function", spelling: "#", form: "comment" },
 ];
+
+// How a command ends, for the operand forms that are not chainable.
+const functionKinds = {
+  block: "block",
+  optionalLabel: "label",
+  requiredLabel: "label",
+  text: "line_terminated",
+  rfile: "line_terminated",
+  wfile: "line_terminated",
+  writeSubstitute: "line_terminated",
+  comment: "line_terminated",
+};
 
 const unknownFunctionCharacter = new RegExp(
   `[^ \\t0-9$\\/\\\\!;}\\n${functionDefinitions
@@ -95,16 +48,26 @@ const unknownFunctionCharacter = new RegExp(
 
 function defineIssueRules(definitions) {
   const rules = {};
-  for (const { reason, id = reason, outcome, rule } of definitions) {
-    rules[`_${id}_reason`] = rule;
-    rules[`_${id}_outcome`] = ($) => alias($[`_${id}_reason`], $[reason]);
-    rules[`_${id}_issue`] = ($) => alias($[`_${id}_outcome`], $[outcome]);
+  for (const [id, definition] of Object.entries(definitions)) {
+    const { reason = id, ...outcomes } = definition;
+    for (const [outcome, rule] of Object.entries(outcomes)) {
+      const name = `${outcome}_${id}`;
+      rules[`${name}_reason`] = rule;
+      rules[`_${name}_outcome`] = ($) => alias($[`${name}_reason`], $[reason]);
+      rules[`_${name}_issue`] = ($) =>
+        alias($[`_${name}_outcome`], $[`${outcome}_syntax`]);
+    }
   }
   return rules;
 }
 
 function issueField($, id) {
-  return field("issue", alias($[`_${id}_issue`], $.syntax_issue));
+  const { reason, ...outcomes } = issueDefinitions[id];
+  return choice(
+    ...Object.keys(outcomes).map((outcome) =>
+      field("issue", alias($[`_${outcome}_${id}_issue`], $.syntax_issue)),
+    ),
+  );
 }
 
 function issueFields($, ...ids) {
@@ -115,27 +78,44 @@ function invalidCharacterIssue($, nulId) {
   return issueFields($, nulId, "invalid_encoding");
 }
 
-function controlEscapeIssue($) {
-  return issueFields($, "invalid_control_escape", "incomplete_control_escape");
-}
+const escapeNodes = {
+  sed_character_escape: "escaped_invalid_regular_expression_character",
+  replacement_escape: "escaped_nul_character",
+  translation_escape: "escaped_nul_character",
+  text_escape: "escaped_nul_character",
+};
 
-function missingAtEndOrBoundary($, reason) {
-  return issueFields($, reason, `nonconforming_${reason}`);
-}
-
-function blankSeparatedFileOperand($, name, operand) {
-  return seq(
-    $._blanks,
-    choice(operand, missingAtEndOrBoundary($, `missing_${name}`)),
+function escapeIssue($, node) {
+  return choice(
+    $[`_interrupted_${node}`],
+    issueField($, `invalid_control_${node}`),
   );
 }
 
-function fileOperandForms($, name, operand) {
-  return [
-    blankSeparatedFileOperand($, name, operand),
+function interruptedEscapeRules() {
+  return Object.fromEntries(
+    Object.entries(escapeNodes).map(([node, nulId]) => [
+      `_interrupted_${node}`,
+      ($) =>
+        seq(
+          choice(
+            $._escape_prefix,
+            alias($.character_escape_prefix_spelling, $[node]),
+          ),
+          invalidCharacterIssue($, nulId),
+        ),
+    ]),
+  );
+}
+
+function fileOperand($, name) {
+  const operand = field(name, $[name]);
+  const missing = issueField($, `missing_${name}`);
+  return choice(
+    seq($._blanks, choice(operand, missing)),
     seq(issueField($, "omitted_file_separator"), operand),
-    missingAtEndOrBoundary($, `missing_${name}`),
-  ];
+    missing,
+  );
 }
 
 function sourcePiece($, external, leaf) {
@@ -145,33 +125,23 @@ function sourcePiece($, external, leaf) {
   );
 }
 
-function lineOperand($, first, rest) {
+function fileName($) {
   return prec.right(
     seq(
-      sourcePiece($, first, "file_literal"),
-      repeat(sourcePiece($, rest, "file_literal")),
+      sourcePiece($, $._file_argument, "file_literal"),
+      repeat(sourcePiece($, $._line_word, "file_literal")),
     ),
   );
 }
 
-function operandAtoms($, literal, ...atoms) {
+function operandAtoms($, literal, escapeNode, ...atoms) {
   return repeat1(
     choice(
-      literal,
-      $._escaped_invalid_character,
+      $[literal],
+      $[escapeNode],
+      escapeIssue($, escapeNode),
       invalidCharacterIssue($, "nul_character"),
       ...atoms,
-    ),
-  );
-}
-
-function missingCommandSeparator($, afterCommand = false) {
-  return seq(
-    ...(afterCommand ? [optional($._brace_leading_blanks)] : []),
-    issueFields(
-      $,
-      "missing_command_separator",
-      "incomplete_missing_command_separator",
     ),
   );
 }
@@ -191,12 +161,12 @@ function substitutionFlagRules() {
       issueField($, "invalid_encoding"),
     );
   return {
-    _flags_plain: ($) => prec.right(repeat1(flag($))),
-    _flags_write: ($) => prec.right(seq(repeat(flag($)), $.write_flag)),
+    flags_plain: ($) => prec.right(repeat1(flag($))),
+    flags_write: ($) => prec.right(seq(repeat(flag($)), $.write_flag)),
     write_flag: ($) =>
       seq(
         field("verb", alias("w", $.substitution_flag)),
-        choice(...fileOperandForms($, "wfile", field("wfile", $.wfile))),
+        fileOperand($, "wfile"),
       ),
   };
 }
@@ -211,136 +181,61 @@ function missingOpeningDelimiter($) {
     "invalid_delimiter",
     "invalid_encoding",
     "missing_opening_delimiter",
-    "nonconforming_missing_opening_delimiter",
   );
 }
 
-function unterminatedDelimiter($, construct) {
-  return issueFields($, `incomplete_${construct}`, `unterminated_${construct}`);
-}
-
 function editingCommand($, kind) {
-  return alias($[`_${kind}_editing_command`], $.editing_command);
+  return alias($[`${kind}_editing_command`], $.editing_command);
 }
 
 function newlineSeparator($) {
   return alias("\n", $.command_separator);
 }
 
-function semicolonSeparator($) {
-  return alias(";", $.command_separator);
-}
-
-function commandUnit($, block) {
-  const beforeUnmatchedBrace = block
-    ? []
-    : [
-        seq(
-          optional($._brace_leading_blanks),
-          issueField($, "missing_separator_before_unmatched_brace"),
-        ),
-      ];
-  const separators = [
-    semicolonSeparator($),
-    newlineSeparator($),
-    ...beforeUnmatchedBrace,
-  ];
-  return choice(
-    seq($._separable_command_item, choice(...separators)),
-    ...(block
-      ? []
-      : [
-          seq(
-            issueField($, "unmatched_closing_brace"),
-            optional($._blanks),
-            choice(
-              ...separators,
-              issueField($, "missing_separator_after_unmatched_brace"),
-            ),
-          ),
-        ]),
-    seq(
-      editingCommand($, "line_terminated"),
-      choice(newlineSeparator($), ...beforeUnmatchedBrace),
-    ),
-    editingCommand($, "recovered_line_terminated"),
-    seq(
-      editingCommand($, "label"),
-      choice(
-        seq(
-          optional($._blanks),
-          choice(semicolonSeparator($), newlineSeparator($)),
-        ),
-        $._label_command_end,
-      ),
-    ),
-  );
-}
-
-function commandItem($, block) {
-  return choice(
-    $._separable_command_item,
-    ...(block ? [] : [issueField($, "unmatched_closing_brace")]),
-    editingCommand($, "line_terminated"),
-  );
-}
-
-function commandList($, unit, finalItem) {
-  return choice(
-    seq(
-      unit,
-      repeat(seq(optional($._blanks), unit)),
-      optional(seq(optional($._blanks), finalItem)),
-    ),
-    finalItem,
-  );
+function commandSeparator($) {
+  return choice(alias(";", $.command_separator), newlineSeparator($));
 }
 
 function commandListRules() {
   return {
     script: ($) =>
-      choice(
-        seq(
-          optional(alias($._script_command_list, $.command_list)),
-          optional($._blanks),
+      seq(
+        optional(
+          choice(
+            alias($.directed_commands, $.command_list),
+            seq(optional($._blanks), alias($.root_commands, $.command_list)),
+          ),
         ),
-        seq(
-          $._blanks,
-          alias($._command_list, $.command_list),
-          optional($._blanks),
-        ),
+        optional($._script_trailing_blanks),
       ),
 
-    _script_command_list: ($) =>
-      choice($._initial_suppressing_comment_command_list, $._command_list),
-
-    _initial_suppressing_comment_command_list: ($) =>
+    directed_commands: ($) =>
       seq(
-        alias($._initial_suppressing_comment_command, $.editing_command),
+        alias($.initial_suppressing_comment_command, $.editing_command),
         optional(
           seq(
             newlineSeparator($),
-            optional(seq(optional($._blanks), $._command_list)),
+            optional(seq(optional($._blanks), $._root_commands)),
           ),
         ),
       ),
 
-    _initial_suppressing_comment_command: ($) =>
+    initial_suppressing_comment_command: ($) =>
       field(
         "function",
         alias($._initial_suppressing_comment_function, $.function),
       ),
 
     _initial_suppressing_comment_function: ($) =>
-      alias($._initial_suppressing_comment_function_body, $.comment_function),
+      alias($.initial_suppressing_comment_function, $.comment_function),
 
-    _initial_suppressing_comment_function_body: ($) =>
+    initial_suppressing_comment_function: ($) =>
       seq(
         functionVerb($, "#"),
-        field("comment", alias($._initial_suppressing_comment, $.comment)),
+        field("comment", alias($.initial_suppressing_comment, $.comment)),
       ),
 
-    _initial_suppressing_comment: ($) =>
+    initial_suppressing_comment: ($) =>
       seq(
         field(
           "suppression",
@@ -349,13 +244,85 @@ function commandListRules() {
         repeat(sourcePiece($, $._comment_text, "comment_text")),
       ),
 
-    _command_list: ($) => commandList($, $._command_unit, $._command_item),
+    root_commands: ($) => $._root_commands,
 
-    _command_unit: ($) => commandUnit($, false),
+    _root_commands: ($) =>
+      choice(
+        $._root_command_units,
+        seq(
+          optional($._root_command_units),
+          choice($._final_command, issueField($, "unmatched_closing_brace")),
+        ),
+      ),
 
-    _command_item: ($) => commandItem($, false),
+    _root_command_units: ($) =>
+      repeat1(choice($._command_unit, $._recovered_command_unit)),
 
-    _separable_command_item: ($) =>
+    command_list: ($) =>
+      choice(
+        $._command_units,
+        seq(
+          optional(
+            seq(
+              optional($._command_units),
+              $._final_command,
+              optional($._brace_leading_blanks),
+            ),
+          ),
+          issueField($, "missing_command_separator"),
+        ),
+      ),
+
+    _recovered_command_unit: ($) =>
+      seq(
+        choice(
+          seq($._final_command, $._unmatched_brace_separator),
+          seq(
+            issueField($, "unmatched_closing_brace"),
+            choice(
+              seq(
+                optional($._blanks),
+                choice(
+                  commandSeparator($),
+                  issueField($, "missing_separator_after_unmatched_brace"),
+                ),
+              ),
+              $._unmatched_brace_separator,
+            ),
+          ),
+        ),
+        optional($._blanks),
+      ),
+
+    _unmatched_brace_separator: ($) =>
+      seq(
+        optional($._brace_leading_blanks),
+        issueField($, "missing_separator_before_unmatched_brace"),
+      ),
+
+    _command_units: ($) => repeat1($._command_unit),
+
+    _command_unit: ($) =>
+      seq(
+        choice(
+          seq($._separable_command, commandSeparator($)),
+          seq(editingCommand($, "line_terminated"), newlineSeparator($)),
+          editingCommand($, "recovered_line_terminated"),
+          seq(
+            editingCommand($, "label"),
+            choice(
+              seq(optional($._blanks), commandSeparator($)),
+              $._label_command_end,
+            ),
+          ),
+        ),
+        optional($._blanks),
+      ),
+
+    _final_command: ($) =>
+      choice($._separable_command, editingCommand($, "line_terminated")),
+
+    _separable_command: ($) =>
       choice(
         $.empty_command,
         editingCommand($, "chainable"),
@@ -364,28 +331,17 @@ function commandListRules() {
         editingCommand($, "recovered"),
       ),
 
-    _block_commands: ($) =>
-      choice(
-        commandList(
-          $,
-          $._block_unit,
-          seq($._block_item, missingCommandSeparator($, true)),
-        ),
-        missingCommandSeparator($),
-      ),
-
-    _block_unit: ($) => commandUnit($, true),
-
-    _block_item: ($) => commandItem($, true),
-
     empty_command: ($) => $._empty_command_marker,
 
     _blanks: () => token(/[ \t]+/),
   };
 }
 
-function omittedAddress($) {
-  return issueFields($, "omitted_address", "incomplete_omitted_address");
+function laterAddress($, name) {
+  return choice(
+    seq($._address_separator, field(name, $.address)),
+    seq($._comma_address_separator, issueField($, "omitted_address")),
+  );
 }
 
 const regularExpressionNames = {
@@ -396,11 +352,10 @@ const regularExpressionNames = {
 function addressRules(mode) {
   const expression = regularExpressionNames[mode];
 
-  function addressChoice($) {
+  function firstAddress($) {
     return choice(
-      $.line_number_address,
-      $.last_line_address,
-      $.context_address,
+      field("first", $.address),
+      issueField($, "omitted_first_address"),
     );
   }
 
@@ -410,7 +365,7 @@ function addressRules(mode) {
       optional(field("expression", $[expression])),
       choice(
         field("closing", delimiter($, "regex_address_end")),
-        unterminatedDelimiter($, "regular_expression"),
+        issueField($, "unterminated_regular_expression"),
       ),
     );
   }
@@ -418,81 +373,35 @@ function addressRules(mode) {
   return {
     address_clause: ($) =>
       choice(
-        $._single_address_clause,
-        $._double_address_clause,
-        $._max2_excess_address_clause,
-      ),
-
-    _single_address_clause: ($) => field("first", $.address),
-
-    _double_address_clause: ($) =>
-      choice(
         seq(
-          field("first", $.address),
-          $._address_separator,
-          field("second", $.address),
-        ),
-        seq(
-          issueField($, "omitted_first_address"),
-          $._comma_address_separator,
-          field("second", $.address),
-        ),
-        seq(
-          choice(
-            field("first", $.address),
-            issueField($, "omitted_first_address"),
-          ),
-          $._comma_address_separator,
-          omittedAddress($),
-        ),
-      ),
-
-    _max2_excess_address_clause: ($) =>
-      prec.dynamic(
-        1,
-        seq(
-          $._double_address_clause,
-          repeat1(issueField($, "excess_address_unit2")),
-        ),
-      ),
-
-    _max1_address_clause: ($) =>
-      choice($._single_address_clause, $._max1_excess_address_clause),
-
-    _max1_excess_address_clause: ($) =>
-      prec.dynamic(
-        1,
-        seq(
-          choice(
-            field("first", $.address),
-            issueField($, "omitted_first_address_unit1"),
-          ),
-          repeat1(issueField($, "excess_address_unit1")),
-        ),
-      ),
-
-    _max0_address_clause: ($) =>
-      prec.dynamic(
-        1,
-        seq(
-          choice(
-            issueField($, "excess_address"),
+          $._address_limit_2_marker,
+          firstAddress($),
+          optional(
             seq(
-              issueField($, "omitted_first_address_unit0"),
-              issueField($, "excess_address_unit0"),
+              laterAddress($, "second"),
+              repeat(issueField($, "excess_address")),
             ),
           ),
-          repeat(issueField($, "excess_address_unit0")),
+        ),
+        seq(
+          $._address_limit_1_marker,
+          firstAddress($),
+          repeat(issueField($, "excess_address")),
+        ),
+        seq(
+          $._address_limit_0_marker,
+          choice(
+            issueField($, "excess_first_address"),
+            issueField($, "omitted_first_address"),
+          ),
+          repeat(issueField($, "excess_address")),
         ),
       ),
 
     _address_separator: ($) =>
       choice(
         $._comma_address_separator,
-        prec(
-          -1,
-          seq(issueField($, "missing_address_separator"), optional($._blanks)),
-        ),
+        seq(issueField($, "missing_address_separator"), optional($._blanks)),
       ),
 
     _comma_address_separator: ($) =>
@@ -502,13 +411,8 @@ function addressRules(mode) {
         optional(issueField($, "blanks_around_address_separator")),
       ),
 
-    address: addressChoice,
-
-    _max0_address: addressChoice,
-
-    _max1_address: addressChoice,
-
-    _max2_address: addressChoice,
+    address: ($) =>
+      choice($.line_number_address, $.last_line_address, $.context_address),
 
     line_number_address: () => /[0-9]+/,
 
@@ -528,7 +432,7 @@ function addressRules(mode) {
   };
 }
 
-function delimitedFunction($, spelling, name, first, middleReason, rest) {
+function delimitedFunction($, spelling, name, first, middleIssue, rest) {
   return prec.right(
     seq(
       functionVerb($, spelling),
@@ -538,7 +442,7 @@ function delimitedFunction($, spelling, name, first, middleReason, rest) {
           optional(first),
           choice(
             seq(field("middle", delimiter($, `${name}_middle`)), ...rest),
-            unterminatedDelimiter($, middleReason),
+            issueField($, middleIssue),
           ),
         ),
         missingOpeningDelimiter($),
@@ -557,38 +461,31 @@ function operandRules(mode) {
         "s",
         "substitute",
         field("expression", $[expression]),
-        "regular_expression",
+        "unterminated_regular_expression",
         [
           optional(field("replacement", $.replacement)),
           choice(
             seq(
               field("closing", delimiter($, "substitute_end")),
               optional(
-                field("flags", alias($._flags_plain, $.substitution_flags)),
+                field("flags", alias($.flags_plain, $.substitution_flags)),
               ),
             ),
-            unterminatedDelimiter($, "replacement"),
+            issueField($, "unterminated_replacement"),
           ),
         ],
-      ),
-
-    _escaped_invalid_character: ($) =>
-      seq(
-        $._escaped_character_prefix,
-        invalidCharacterIssue($, "escaped_nul_character"),
       ),
 
     replacement: ($) =>
       operandAtoms(
         $,
-        $.replacement_literal,
+        "replacement_literal",
+        "replacement_escape",
         $.matched_text_reference,
         $.replacement_backreference,
         $.replacement_escaped_delimiter,
-        $.replacement_escape,
         $.escaped_newline,
         $.replacement_case_conversion,
-        controlEscapeIssue($),
         issueField($, "incomplete_replacement_escape"),
       ),
 
@@ -597,7 +494,10 @@ function operandRules(mode) {
     matched_text_reference: ($) => $._replacement_match_reference,
 
     replacement_backreference: ($) =>
-      reference($, $._replacement_backreference),
+      seq(
+        alias($._replacement_backreference, "\\"),
+        field("group", alias($._reference_number, $.group_number)),
+      ),
 
     replacement_escaped_delimiter: ($) => $._replacement_escaped_delimiter,
 
@@ -607,7 +507,7 @@ function operandRules(mode) {
 
     escaped_newline: ($) => $._replacement_escaped_newline,
 
-    _write_substitute_function: ($) =>
+    write_substitute_function: ($) =>
       seq(
         functionVerb($, "s"),
         field("opening", delimiter($, "substitute_start")),
@@ -615,7 +515,7 @@ function operandRules(mode) {
         field("middle", delimiter($, "substitute_middle")),
         optional(field("replacement", $.replacement)),
         field("closing", delimiter($, "substitute_end")),
-        field("flags", alias($._flags_write, $.substitution_flags)),
+        field("flags", alias($.flags_write, $.substitution_flags)),
       ),
 
     ...substitutionFlagRules(),
@@ -628,12 +528,12 @@ function operandRules(mode) {
         "y",
         "translate",
         field("string1", $.translation_string),
-        "translation",
+        "unterminated_translation",
         [
           optional(field("string2", $.translation_string)),
           choice(
             field("closing", delimiter($, "translate_end")),
-            unterminatedDelimiter($, "translation"),
+            issueField($, "unterminated_translation"),
           ),
         ],
       ),
@@ -641,10 +541,9 @@ function operandRules(mode) {
     translation_string: ($) =>
       operandAtoms(
         $,
-        $.translation_literal,
-        $.translation_escape,
+        "translation_literal",
+        "translation_escape",
         $.translation_escaped_delimiter,
-        controlEscapeIssue($),
         issueField($, "incomplete_translation_escape"),
       ),
 
@@ -657,24 +556,10 @@ function operandRules(mode) {
 }
 
 function functionRules() {
-  const noArgumentDefinitions = functionDefinitions.filter(
-    ({ form }) => form === undefined,
-  );
-
-  function fileOperand($) {
-    return lineOperand($, $._file_argument, $._line_word);
-  }
-
   const rules = {
     text: ($) =>
       seq(
-        operandAtoms(
-          $,
-          $.text_literal,
-          $.text_escape,
-          $.text_escaped_newline,
-          controlEscapeIssue($),
-        ),
+        operandAtoms($, "text_literal", "text_escape", $.text_escaped_newline),
         $._text_tail,
       ),
 
@@ -692,9 +577,9 @@ function functionRules() {
 
     text_introducer: ($) => $._text_command_start,
 
-    rfile: fileOperand,
+    rfile: fileName,
 
-    wfile: fileOperand,
+    wfile: fileName,
 
     label: ($) =>
       prec.right(repeat1(sourcePiece($, $._label_literal, "label_literal"))),
@@ -710,31 +595,28 @@ function functionRules() {
     closing_brace: () => token("}"),
   };
 
-  function fileForm(form) {
-    return ($) => [choice(...fileOperandForms($, form, field(form, $[form])))];
-  }
-
-  const formArguments = {
-    block: ($) => [
-      optional($._blanks),
-      field("commands", alias($._block_commands, $.command_list)),
-      optional($._brace_leading_blanks),
-      choice(
-        field("closing", $.closing_brace),
-        issueField($, "missing_closing_brace"),
+  const formOperands = {
+    none: () => blank(),
+    block: ($) =>
+      seq(
+        optional($._blanks),
+        field("commands", $.command_list),
+        optional($._brace_leading_blanks),
+        choice(
+          field("closing", $.closing_brace),
+          issueField($, "missing_closing_brace"),
+        ),
       ),
-    ],
-    text: ($) => [
+    text: ($) =>
       choice(
         seq(
           field("introducer", $.text_introducer),
           choice(field("text", $.text), $._text_tail),
         ),
         issueField($, "incomplete_text_introducer"),
-        missingAtEndOrBoundary($, "missing_text_introducer"),
+        issueField($, "missing_text_introducer"),
       ),
-    ],
-    optionalLabel: ($) => [
+    optionalLabel: ($) =>
       optional(
         choice(
           seq(
@@ -750,28 +632,20 @@ function functionRules() {
           ),
         ),
       ),
-    ],
-    requiredLabel: ($) => [
-      optional($._blanks),
-      choice(
-        field("label", $.label),
-        missingAtEndOrBoundary($, "missing_label"),
+    requiredLabel: ($) =>
+      seq(
+        optional($._blanks),
+        choice(field("label", $.label), issueField($, "missing_label")),
       ),
-    ],
-    rfile: fileForm("rfile"),
-    wfile: fileForm("wfile"),
+    rfile: ($) => fileOperand($, "rfile"),
+    wfile: ($) => fileOperand($, "wfile"),
   };
 
-  for (const { rule, spelling } of noArgumentDefinitions) {
-    rules[rule] = ($) => functionVerb($, spelling);
-  }
-
-  for (const { form, rule, spelling } of functionDefinitions) {
-    const argumentParts = formArguments[form];
-    if (argumentParts === undefined) {
-      continue;
+  for (const { form = "none", rule, spelling } of functionDefinitions) {
+    const operands = formOperands[form];
+    if (operands) {
+      rules[rule] = ($) => seq(functionVerb($, spelling), operands($));
     }
-    rules[rule] = ($) => seq(functionVerb($, spelling), ...argumentParts($));
   }
 
   return rules;
@@ -785,125 +659,68 @@ function unknownFunction($, ...ids) {
 }
 
 function editingCommandRules() {
-  const addressClauses = {
-    0: ($) => alias($._max0_address_clause, $.address_clause),
-    1: ($) => alias($._max1_address_clause, $.address_clause),
-    2: ($) => $.address_clause,
-  };
-
-  const wrappers = [];
-  for (const [kind, isLineTerminated] of [
-    ["chainable", false],
-    ["block", false],
-    ["label", false],
-    ["line_terminated", true],
-  ]) {
-    for (const maximum of [0, 1, 2]) {
-      const names = functionDefinitions
-        .filter(
-          ({
-            lineTerminated = false,
-            labelTerminated = false,
-            maxAddresses = 2,
-            form,
-          }) =>
-            (form === "block") === (kind === "block") &&
-            labelTerminated === (kind === "label") &&
-            lineTerminated === isLineTerminated &&
-            maxAddresses === maximum,
-        )
-        .map(({ rule }) => rule);
-      if (names.length > 0) {
-        wrappers.push({
-          kind,
-          maximum,
-          name: `_${kind}_${maximum}_address_function`,
-          names,
-        });
-      }
-    }
+  function addresses($) {
+    return seq(field("addresses", $.address_clause), optional($._blanks));
   }
 
-  function addressesPrefix($, addresses) {
-    return seq(field("addresses", addresses), optional($._blanks));
-  }
-
-  function addressedCommand($, addresses, body) {
+  function addressedFunction($, kind) {
     return seq(
-      optional(addressesPrefix($, addresses)),
+      optional(addresses($)),
       optional(field("negation", $.negation)),
-      body,
+      field("function", alias($[`_${kind}_function`], $.function)),
     );
   }
 
-  function addressedForms($, kind) {
-    return choice(
-      ...wrappers
-        .filter((wrapper) => wrapper.kind === kind)
-        .map(({ maximum, name }) =>
-          addressedCommand(
-            $,
-            addressClauses[maximum]($),
-            field("function", alias($[name], $.function)),
-          ),
-        ),
+  function lineTerminatedCommand($) {
+    return seq(
+      addressedFunction($, "line_terminated"),
+      optional($._command_tail),
     );
   }
 
   const rules = {
     _command_tail: ($) => {
-      const text = issueFields(
-        $,
-        "unexpected_command_text",
-        "incomplete_command_text",
-      );
+      const text = issueField($, "unexpected_command_text");
       return choice(
         seq(repeat1(issueField($, "invalid_encoding")), optional(text)),
         text,
       );
     },
-    _chainable_editing_command: ($) =>
-      seq(addressedForms($, "chainable"), optional($._command_tail)),
+    chainable_editing_command: ($) =>
+      seq(addressedFunction($, "chainable"), optional($._command_tail)),
 
-    _block_editing_command: ($) => addressedForms($, "block"),
-    _label_editing_command: ($) => addressedForms($, "label"),
+    block_editing_command: ($) => addressedFunction($, "block"),
+    label_editing_command: ($) => addressedFunction($, "label"),
 
-    _tailed_block_editing_command: ($) =>
-      seq(addressedForms($, "block"), $._command_tail),
+    tailed_block_editing_command: ($) =>
+      seq(addressedFunction($, "block"), $._command_tail),
 
-    _line_terminated_editing_command: ($) =>
-      seq(addressedForms($, "line_terminated"), optional($._command_tail)),
+    line_terminated_editing_command: lineTerminatedCommand,
 
-    _recovered_line_terminated_editing_command: ($) =>
+    recovered_line_terminated_editing_command: ($) =>
       seq(
-        $._line_terminated_editing_command,
+        lineTerminatedCommand($),
         issueField($, "forbidden_command_separator"),
       ),
 
-    _recovered_editing_command: ($) =>
-      seq(
-        choice(
-          seq(
-            optional(addressesPrefix($, $.address_clause)),
-            field("negation", $.negation),
-            choice(
-              unknownFunction(
-                $,
-                "unknown_function",
-                "reserved_unknown_function",
-              ),
-              missingAtEndOrBoundary($, "missing_function"),
-            ),
+    recovered_editing_command: ($) =>
+      choice(
+        seq(
+          optional(addresses($)),
+          field("negation", $.negation),
+          choice(
+            unknownFunction($, "unknown_function", "reserved_unknown_function"),
+            issueField($, "missing_function"),
           ),
-          seq(
-            addressesPrefix($, $.address_clause),
-            choice(
-              unknownFunction($, "unknown_function"),
-              missingAtEndOrBoundary($, "missing_function"),
-            ),
-          ),
-          unknownFunction($, "unknown_function"),
         ),
+        seq(
+          addresses($),
+          choice(
+            unknownFunction($, "unknown_function"),
+            issueField($, "missing_function"),
+          ),
+        ),
+        unknownFunction($, "unknown_function"),
       ),
 
     negation: ($) =>
@@ -919,14 +736,16 @@ function editingCommandRules() {
       ),
   };
 
-  for (const { name, names } of wrappers) {
-    rules[name] = ($) =>
+  for (const kind of ["chainable", "block", "label", "line_terminated"]) {
+    rules[`_${kind}_function`] = ($) =>
       choice(
-        ...names.map((name) =>
-          name === "_write_substitute_function"
-            ? alias($[name], $.substitute_function)
-            : $[name],
-        ),
+        ...functionDefinitions
+          .filter(({ form }) => (functionKinds[form] ?? "chainable") === kind)
+          .map(({ rule }) =>
+            rule === "write_substitute_function"
+              ? alias($[rule], $.substitute_function)
+              : $[rule],
+          ),
       );
   }
 
@@ -945,13 +764,6 @@ function sedRules(mode) {
 
 const nonportableRangeClasses = ["character_class", "equivalence_class"];
 
-function escapedInvalidCharacter($) {
-  return seq(
-    $._escaped_character_prefix,
-    invalidCharacterIssue($, "escaped_invalid_regular_expression_character"),
-  );
-}
-
 function intervalSeparator($) {
   return seq(
     optional($._regex_numeric_start),
@@ -966,13 +778,11 @@ function intervalHead($, opening) {
       choice(
         field(name, regexSymbol($, "dup_count", $.duplication_count)),
         issueField($, "invalid_interval_character"),
-        issueField($, "incomplete_interval_character"),
-        controlEscapeIssue($),
         ...(opening === "{"
           ? [issueField($, "incomplete_regular_expression_escape")]
           : []),
         invalidCharacterIssue($, "invalid_regular_expression_character"),
-        escapedInvalidCharacter($),
+        escapeIssue($, "sed_character_escape"),
       ),
     );
   return seq(
@@ -980,7 +790,6 @@ function intervalHead($, opening) {
     choice(
       repeat1(piece("count")),
       issueField($, "missing_interval_minimum"),
-      issueField($, "incomplete_interval_minimum"),
       seq(
         repeat(piece("minimum")),
         intervalSeparator($),
@@ -1006,13 +815,7 @@ function intervalClose($, closing) {
   return choice(
     field("closing", regexSymbol($, "interval_close", closing)),
     issueField($, "missing_interval_close"),
-    issueField($, "incomplete_interval"),
-    ...(closing === "\\}"
-      ? [
-          issueField($, "invalid_interval_close"),
-          issueField($, "incomplete_interval_close"),
-        ]
-      : []),
+    ...(closing === "\\}" ? [issueField($, "invalid_interval_close")] : []),
   );
 }
 
@@ -1025,39 +828,27 @@ function compoundBracketExpression(
   closingExternal,
   ...payloadIssues
 ) {
-  const closingIssues = [
-    issueField($, "missing_bracket_term_close"),
-    issueField($, "incomplete_bracket_term"),
-  ];
-  const closing = seq(
-    alias(closingExternal, marker),
-    choice("]", ...closingIssues),
-  );
+  const missingClose = issueField($, "missing_bracket_term_close");
   const payload = repeat1(
     choice(
       field(contentField, content),
       invalidCharacterIssue($, "invalid_regular_expression_character"),
-      ...payloadIssues.map((reason) => issueField($, reason)),
+      ...payloadIssues.map((id) => issueField($, id)),
     ),
   );
   return seq(
     alias(openingExternal, "["),
     marker,
+    choice(payload, issueField($, "missing_bracket_term_payload")),
     choice(
-      payload,
-      issueField($, "missing_bracket_term_payload"),
-      issueField($, "incomplete_bracket_term_payload"),
+      seq(alias(closingExternal, marker), choice("]", missingClose)),
+      missingClose,
     ),
-    choice(closing, ...closingIssues),
   );
 }
 
 function bracketListBody($, list) {
-  return choice(
-    list,
-    issueField($, "missing_bracket_list"),
-    issueField($, "incomplete_missing_bracket_list"),
-  );
+  return choice(list, issueField($, "missing_bracket_list"));
 }
 
 function subexpression($, opening, body, closing) {
@@ -1074,7 +865,6 @@ function groupClose($, closing) {
   return choice(
     field("closing", regexSymbol($, "group_close", closing)),
     issueField($, "unclosed_subexpression"),
-    issueField($, "incomplete_unclosed_subexpression"),
   );
 }
 
@@ -1085,7 +875,6 @@ function bracketExpression($, ambiguous) {
     choice(
       field("closing", alias($._regex_bracket_close, "]")),
       issueField($, "unclosed_bracket_expression"),
-      issueField($, "incomplete_unclosed_bracket_expression"),
     ),
   );
 }
@@ -1097,11 +886,11 @@ function rangeOperator($) {
 function nonportableRangeRules() {
   const rules = {};
   for (const kind of nonportableRangeClasses) {
-    rules[`_${kind}_start_range`] = ($) =>
+    rules[`${kind}_start_range`] = ($) =>
       seq(issueField($, `${kind}_range_start`), rangeOperator($));
   }
   for (const kind of nonportableRangeClasses) {
-    rules[`_${kind}_end_range`] = ($) => issueField($, `${kind}_range_end`);
+    rules[`${kind}_end_range`] = ($) => issueField($, `${kind}_range_end`);
   }
   return rules;
 }
@@ -1115,7 +904,7 @@ function bracketRules() {
       ),
     bracket_expression: ($) => bracketExpression($, false),
 
-    _ambiguous_bracket_expression: ($) => bracketExpression($, true),
+    colon_bracket_expression: ($) => bracketExpression($, true),
 
     matching_list: ($) => $.bracket_list,
 
@@ -1148,16 +937,16 @@ function bracketRules() {
         choice(
           $.start_range,
           ...nonportableRangeClasses.map((kind) =>
-            alias($[`_${kind}_start_range`], $.start_range),
+            alias($[`${kind}_start_range`], $.start_range),
           ),
         ),
-        optional(alias($._continued_start_range, $.start_range)),
+        optional(alias($.continued_start_range, $.start_range)),
         field(
           "end",
           choice(
             $.end_range,
             ...nonportableRangeClasses.map((kind) =>
-              alias($[`_${kind}_end_range`], $.end_range),
+              alias($[`${kind}_end_range`], $.end_range),
             ),
             alias($._regex_bracket_range_end_hyphen, "-"),
           ),
@@ -1168,7 +957,7 @@ function bracketRules() {
 
     start_range: ($) => seq(field("start", $.end_range), rangeOperator($)),
 
-    _continued_start_range: ($) =>
+    continued_start_range: ($) =>
       seq(
         field("start", alias($._hyphen_endpoint, $.end_range)),
         rangeOperator($),
@@ -1209,8 +998,7 @@ function bracketRules() {
           alias($._regex_coll_elem_multi, $.collating_element_multi),
         ),
         $._regex_equal_close,
-        "equivalence_class_meta_character",
-        "incomplete_equivalence_class_meta_character",
+        "invalid_equivalence_class_element",
       ),
 
     character_class: ($) =>
@@ -1226,64 +1014,73 @@ function bracketRules() {
   };
 }
 
-function escapeSpelling($, start) {
-  return choice(
-    start,
-    seq(
-      alias(start, $.escape_introducer),
-      repeat1(field("argument", alias($._escape_argument, $.escape_argument))),
-    ),
-  );
-}
-
-function reference($, start) {
+function escapeWithArguments($, start) {
   return seq(
-    alias(start, "\\"),
-    field("group", alias($._escape_argument, $.group_number)),
+    alias(start, $.escape_introducer),
+    repeat1(field("argument", alias($._escape_argument, $.escape_argument))),
   );
 }
 
-function encodedRegexRules(mode) {
-  const tokens = [
+function escapeSpelling($, start) {
+  return choice(start, escapeWithArguments($, start));
+}
+
+function escapeSpellingRules(mode) {
+  const bre = mode === "bre";
+  const withArguments = [
     ...regexSymbolTokens(mode).filter((name) =>
       name.startsWith("regex_encoded_"),
     ),
     "regex_encoded_backreference",
-    "regex_invalid_encoded_interval",
-    "regex_incomplete_encoded_interval",
-    ...(mode === "bre"
-      ? ["regex_invalid_interval_syntax", "regex_incomplete_interval_syntax"]
+    "encoded_reference_number",
+    // An escape can also spell the backslash of these symbols.
+    "regex_character_class",
+    "regex_boundary_assertion",
+    "regex_incomplete_escape",
+    "regex_trailing_backslash",
+    "regex_forbidden_newline_escape",
+    ...(bre
+      ? [
+          "regex_unmatched_group_close",
+          "regex_invalid_interval_close",
+          "regex_incomplete_interval_close",
+        ]
       : []),
   ];
-  return Object.fromEntries(
-    tokens.map((name) => [
-      `_${name}_spelling`,
-      ($) => escapeSpelling($, $[`_${name}`]),
-    ]),
-  );
+  const withOptionalArguments = [
+    "regex_invalid_encoded_interval",
+    "regex_incomplete_encoded_interval",
+    ...(bre
+      ? ["regex_invalid_interval_syntax", "regex_incomplete_interval_syntax"]
+      : []),
+    "character_escape_prefix",
+    "invalid_control_escape",
+    "incomplete_control_escape",
+  ];
+  const spellings = (names, spelling) =>
+    names.map((name) => [
+      `${name}_spelling`,
+      ($) => spelling($, $[`_${name}`]),
+    ]);
+  return Object.fromEntries([
+    ...spellings(withArguments, escapeWithArguments),
+    ...spellings(withOptionalArguments, escapeSpelling),
+  ]);
+}
+
+function escapeForBackslash($, name) {
+  return alias($[`${name}_spelling`], $.sed_character_escape);
+}
+
+function backslashReason(name) {
+  return ($) => choice($[`_${name}`], escapeForBackslash($, name));
 }
 
 function regexSymbol($, name, plain) {
-  const isSpelling = typeof plain === "string";
   return choice(
-    isSpelling ? alias($[`_regex_${name}`], plain) : plain,
-    ...(isSpelling && plain.startsWith("\\")
-      ? []
-      : [alias($[`_regex_escaped_${name}`], $.escaped_delimiter)]),
-    alias($[`_regex_encoded_${name}_spelling`], $.sed_character_escape),
-  );
-}
-
-function regularExpressionEscape($) {
-  return choice(
-    $.quoted_character,
-    $.sed_character_escape,
-    escapedInvalidCharacter($),
-    $.escaped_delimiter,
-    controlEscapeIssue($),
-    issueField($, "incomplete_regular_expression_escape"),
-    issueField($, "trailing_regular_expression_backslash"),
-    issueField($, "forbidden_regular_expression_newline"),
+    typeof plain === "string" ? alias($[`_regex_${name}`], plain) : plain,
+    alias($[`_regex_escaped_${name}`], $.escaped_delimiter),
+    alias($[`regex_encoded_${name}_spelling`], $.sed_character_escape),
   );
 }
 
@@ -1291,7 +1088,13 @@ function oneCharOrCollElem($, ...additional) {
   return choice(
     invalidCharacterIssue($, "invalid_regular_expression_character"),
     $.ordinary_character,
-    regularExpressionEscape($),
+    $.quoted_character,
+    $.sed_character_escape,
+    escapeIssue($, "sed_character_escape"),
+    $.escaped_delimiter,
+    issueField($, "incomplete_regular_expression_escape"),
+    issueField($, "trailing_regular_expression_backslash"),
+    issueField($, "forbidden_regular_expression_newline"),
     $.sed_newline_escape,
     $.sed_character_class,
     $.sed_boundary_assertion,
@@ -1314,33 +1117,32 @@ function commonRegularExpressionRules() {
 
     sed_newline_escape: ($) => $._regex_newline_escape,
 
-    _escaped_character_prefix: ($) => escapeSpelling($, $._escape_prefix),
     sed_character_escape: ($) => escapeSpelling($, $._regex_character_escape),
-    sed_character_class: ($) => escapeSpelling($, $._regex_character_class),
-    sed_boundary_assertion: ($) =>
-      escapeSpelling($, $._regex_boundary_assertion),
-    backreference: ($) =>
+    sed_character_class: ($) =>
       choice(
-        reference($, $._regex_backreference),
-        seq(
-          alias(
-            $._regex_encoded_backreference_spelling,
-            $.sed_character_escape,
-          ),
-          field(
-            "group",
-            choice(
-              alias($._reference_number, $.group_number),
-              alias(
-                $._encoded_reference_number_spelling,
-                $.sed_character_escape,
-              ),
-            ),
+        $._regex_character_class,
+        field("escape", escapeForBackslash($, "regex_character_class")),
+      ),
+    sed_boundary_assertion: ($) =>
+      choice(
+        $._regex_boundary_assertion,
+        field("escape", escapeForBackslash($, "regex_boundary_assertion")),
+      ),
+    backreference: ($) =>
+      seq(
+        choice(
+          alias($._regex_backreference, "\\"),
+          alias($.regex_encoded_backreference_spelling, $.sed_character_escape),
+        ),
+        field(
+          "group",
+          choice(
+            alias($._reference_number, $.group_number),
+            alias($._escaped_reference_number, $.escaped_delimiter),
+            alias($.encoded_reference_number_spelling, $.sed_character_escape),
           ),
         ),
       ),
-    _encoded_reference_number_spelling: ($) =>
-      escapeSpelling($, $._encoded_reference_number),
 
     ...bracketRules(),
   };
@@ -1394,7 +1196,7 @@ function breRules() {
     one_char_or_coll_elem_bre: ($) =>
       oneCharOrCollElem(
         $,
-        issueFields($, "invalid_interval_syntax", "incomplete_interval_syntax"),
+        issueField($, "invalid_interval_syntax"),
         issueField($, "bre_subexpression_right_anchor"),
         issueField($, "bre_subexpression_left_anchor"),
       ),
@@ -1481,559 +1283,313 @@ function ereRules() {
   };
 }
 
-const missingCommandDefinitions = [
-  { reason: "missing_function", atBoundary: true },
-  { reason: "missing_label", atBoundary: true },
-  { reason: "missing_rfile", atBoundary: true },
-  { reason: "missing_wfile", atBoundary: true },
-  { reason: "missing_text_introducer", atBoundary: true },
-  {
-    reason: "incomplete_text_introducer",
-    rule: ($) => $._text_incomplete_introducer,
-  },
-  { reason: "missing_text" },
-  { reason: "missing_closing_brace" },
-  { reason: "missing_opening_delimiter", atBoundary: true },
+const missingAtBoundary = [
+  "missing_function",
+  "missing_label",
+  "missing_rfile",
+  "missing_wfile",
+  "missing_text_introducer",
+  "missing_opening_delimiter",
 ];
 
-const boundaryMissingReasons = missingCommandDefinitions
-  .filter(({ atBoundary }) => atBoundary)
-  .map(({ reason }) => reason);
+const markers = [
+  "omitted_address",
+  "incomplete_omitted_address",
+  "omitted_first_address",
+  "address_limit_0",
+  "address_limit_1",
+  "address_limit_2",
+  ...missingAtBoundary.flatMap((id) => [id, `nonconforming_${id}`]),
+  "omitted_file_separator",
+  "omitted_label_separator",
+  "missing_text",
+  "missing_command_separator",
+  "incomplete_command_separator",
+  "missing_address_separator",
+  "missing_closing_brace",
+  "missing_separator_before_unmatched_brace",
+  "missing_separator_after_unmatched_brace",
+  "empty_command",
+  "missing_bracket_list",
+  "incomplete_bracket_list",
+  "unclosed_bracket_expression",
+  "incomplete_bracket_expression",
+  "ambiguous_bracket_expression",
+  "nonportable_range_end",
+];
 
-function missingMarkerNames() {
-  return [
-    "omitted_address",
-    "incomplete_omitted_address",
-    "omitted_first_address",
-    "missing_function",
-    "missing_label",
-    "missing_rfile",
-    "missing_wfile",
-    "omitted_file_separator",
-    "omitted_label_separator",
-    "missing_text_introducer",
-    "missing_text",
-    "missing_command_separator",
-    "missing_address_separator",
-    "missing_closing_brace",
-    "missing_opening_delimiter",
-    "missing_separator_before_unmatched_brace",
-    "missing_separator_after_unmatched_brace",
-    ...boundaryMissingReasons.map((reason) => `nonconforming_${reason}`),
-    "incomplete_bracket_list",
-    "incomplete_bracket_expression",
-    "incomplete_command_separator",
-  ];
+function marker(name) {
+  return ($) => $[`_${name}_marker`];
 }
 
-function issueDefinitions(mode) {
-  function missing(reason) {
-    return ($) => $[`_${reason}_marker`];
-  }
+const commonIssues = {
+  ...Object.fromEntries(
+    Object.keys(escapeNodes).map((node) => [
+      `invalid_control_${node}`,
+      {
+        reason: "invalid_control_escape",
+        invalid: ($) => alias($.invalid_control_escape_spelling, $[node]),
+        incomplete: ($) => alias($.incomplete_control_escape_spelling, $[node]),
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    missingAtBoundary.map((id) => [
+      id,
+      {
+        nonconforming: marker(`nonconforming_${id}`),
+        incomplete: marker(id),
+      },
+    ]),
+  ),
+  nul_character: { nonconforming: ($) => $._nul_character },
+  escaped_nul_character: {
+    reason: "nul_character",
+    nonconforming: ($) => $._single_character,
+  },
+  invalid_regular_expression_character: { invalid: ($) => $._nul_character },
+  escaped_invalid_regular_expression_character: {
+    reason: "invalid_regular_expression_character",
+    invalid: ($) => $._single_character,
+  },
+  invalid_encoding: { invalid: ($) => $._invalid_character },
 
-  return [
-    {
-      reason: "invalid_control_escape",
-      outcome: "invalid_syntax",
-      rule: ($) => escapeSpelling($, $._invalid_control_escape),
-    },
-    {
-      id: "incomplete_control_escape",
-      reason: "invalid_control_escape",
-      outcome: "incomplete_syntax",
-      rule: ($) => escapeSpelling($, $._incomplete_control_escape),
-    },
-    {
-      reason: "missing_bracket_term_close",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_missing_bracket_term_close,
-    },
-    {
-      reason: "invalid_character_class_name",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_invalid_class_name,
-    },
-    {
-      id: "equivalence_class_meta_character",
-      reason: "invalid_equivalence_class_element",
-      outcome: "undefined_syntax",
-      rule: ($) => alias($._regex_meta_char, $.meta_character),
-    },
-    {
-      id: "incomplete_equivalence_class_meta_character",
-      reason: "invalid_equivalence_class_element",
-      outcome: "incomplete_syntax",
-      rule: ($) => alias($._regex_incomplete_meta_char, $.meta_character),
-    },
-    {
-      reason: "missing_bracket_term_payload",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_missing_bracket_term_payload,
-    },
-    {
-      id: "incomplete_bracket_term_payload",
-      reason: "missing_bracket_term_payload",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_bracket_term_payload,
-    },
-    {
-      reason: "nul_character",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $._nul_character,
-    },
-    {
-      reason: "invalid_regular_expression_character",
-      outcome: "invalid_syntax",
-      rule: ($) => $._nul_character,
-    },
-    {
-      id: "escaped_nul_character",
-      reason: "nul_character",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $._single_nul_character,
-    },
-    {
-      id: "escaped_invalid_regular_expression_character",
-      reason: "invalid_regular_expression_character",
-      outcome: "invalid_syntax",
-      rule: ($) => $._single_nul_character,
-    },
-    {
-      reason: "invalid_encoding",
-      outcome: "invalid_syntax",
-      rule: ($) => $._invalid_character,
-    },
-    {
-      reason: "character_class_range_start",
-      outcome: "undefined_syntax",
-      rule: ($) => $.character_class,
-    },
-    {
-      reason: "character_class_range_end",
-      outcome: "undefined_syntax",
-      rule: ($) => seq($._nonportable_range_end_marker, $.character_class),
-    },
-    {
-      reason: "shared_range_endpoint",
-      outcome: "undefined_syntax",
-      rule: ($) => alias($._regex_shared_range_endpoint, "-"),
-    },
-    {
-      reason: "omitted_address",
-      outcome: "undefined_syntax",
-      rule: missing("omitted_address"),
-    },
-    {
-      id: "incomplete_omitted_address",
-      reason: "omitted_address",
-      outcome: "incomplete_syntax",
-      rule: missing("incomplete_omitted_address"),
-    },
-    {
-      id: "omitted_first_address",
-      reason: "omitted_address",
-      outcome: "undefined_syntax",
-      rule: missing("omitted_first_address"),
-    },
-    ...[0, 1].map((maximum) => ({
-      id: `omitted_first_address_unit${maximum}`,
-      reason: "omitted_address",
-      outcome: "undefined_syntax",
-      rule: missing("omitted_first_address"),
-    })),
+  omitted_address: {
+    undefined: marker("omitted_address"),
+    incomplete: marker("incomplete_omitted_address"),
+  },
+  omitted_first_address: {
+    reason: "omitted_address",
+    undefined: marker("omitted_first_address"),
+  },
+  excess_address: { nonconforming: ($) => laterAddress($, "address") },
+  excess_first_address: {
+    reason: "excess_address",
+    nonconforming: ($) => field("address", $.address),
+  },
+  missing_address_separator: {
+    nonconforming: marker("missing_address_separator"),
+  },
+  blanks_around_address_separator: {
+    nonconforming: ($) => alias($._blanks_around_address_separator, $.blank),
+  },
+  duplicate_negation: {
+    nonconforming: ($) => field("operator", alias("!", $.negation_operator)),
+  },
+  blanks_after_negation: {
+    nonconforming: ($) => alias(token.immediate(/[ \t]+/), $.blank),
+  },
 
-    {
-      reason: "unclosed_subexpression",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_unclosed_group,
-    },
-    ...(mode === "bre"
-      ? [
-          {
-            reason: "unmatched_subexpression_close",
-            outcome: "undefined_syntax",
-            rule: ($) => escapeSpelling($, $._regex_unmatched_group_close),
-          },
-        ]
-      : []),
-    {
-      reason: "invalid_interval_character",
-      outcome: "undefined_syntax",
-      rule: ($) =>
-        choice(
-          $._regex_invalid_interval,
-          alias(
-            $._regex_invalid_encoded_interval_spelling,
-            $.sed_character_escape,
+  unknown_function: {
+    nonconforming: ($) =>
+      choice(token(prec(-2, unknownFunctionCharacter)), $._single_character),
+  },
+  reserved_unknown_function: {
+    reason: "unknown_function",
+    nonconforming: ($) => $._reserved_unknown_function_token,
+  },
+  unexpected_command_text: {
+    nonconforming: ($) =>
+      seq(
+        choice($._unexpected_command_text, issueField($, "nul_character")),
+        repeat(
+          choice(
+            $._unexpected_command_text,
+            invalidCharacterIssue($, "nul_character"),
           ),
         ),
-    },
-    {
-      id: "incomplete_interval_character",
-      reason: "invalid_interval_character",
-      outcome: "incomplete_syntax",
-      rule: ($) =>
+      ),
+    incomplete: ($) => $._incomplete_command_text,
+  },
+  missing_command_separator: {
+    nonconforming: marker("missing_command_separator"),
+    incomplete: marker("incomplete_command_separator"),
+  },
+  missing_separator_before_unmatched_brace: {
+    reason: "missing_command_separator",
+    nonconforming: marker("missing_separator_before_unmatched_brace"),
+  },
+  missing_separator_after_unmatched_brace: {
+    reason: "missing_command_separator",
+    nonconforming: marker("missing_separator_after_unmatched_brace"),
+  },
+  forbidden_command_separator: {
+    nonconforming: ($) => alias(token.immediate(";"), $.command_separator),
+  },
+  unmatched_closing_brace: { nonconforming: ($) => $.closing_brace },
+  missing_closing_brace: { incomplete: marker("missing_closing_brace") },
+
+  omitted_file_separator: { nonconforming: marker("omitted_file_separator") },
+  omitted_label_separator: { nonconforming: marker("omitted_label_separator") },
+  missing_text: { incomplete: marker("missing_text") },
+  incomplete_text_introducer: {
+    incomplete: ($) => $._text_incomplete_introducer,
+  },
+  invalid_substitution_flag: {
+    nonconforming: ($) => $._invalid_substitution_flag,
+  },
+  invalid_delimiter: {
+    nonconforming: ($) => choice(token(/\\/), $._single_character),
+  },
+  unterminated_regular_expression: {
+    nonconforming: ($) =>
+      choice(
+        $._regex_line_unterminated_address,
+        $._regex_line_unterminated_substitute,
+      ),
+    incomplete: ($) =>
+      choice($._regex_unterminated_address, $._regex_unterminated_substitute),
+  },
+  unterminated_replacement: {
+    nonconforming: ($) => $._replacement_line_unterminated,
+    incomplete: ($) => $._replacement_unterminated,
+  },
+  unterminated_translation: {
+    nonconforming: ($) =>
+      choice(
+        $._translate_line_unterminated_source,
+        $._translate_line_unterminated_destination,
+      ),
+    incomplete: ($) =>
+      choice(
+        $._translate_unterminated_source,
+        $._translate_unterminated_destination,
+      ),
+  },
+  incomplete_replacement_escape: {
+    incomplete: ($) => $._replacement_incomplete_escape,
+  },
+  incomplete_translation_escape: {
+    incomplete: ($) => $._translate_incomplete_escape,
+  },
+
+  incomplete_regular_expression_escape: {
+    incomplete: backslashReason("regex_incomplete_escape"),
+  },
+  trailing_regular_expression_backslash: {
+    undefined: backslashReason("regex_trailing_backslash"),
+  },
+  forbidden_regular_expression_newline: {
+    nonconforming: backslashReason("regex_forbidden_newline_escape"),
+  },
+  unclosed_subexpression: {
+    undefined: ($) => $._regex_unclosed_group,
+    incomplete: ($) => $._regex_incomplete_group,
+  },
+  invalid_interval_character: {
+    undefined: ($) =>
+      choice(
+        $._regex_invalid_interval,
         alias(
-          $._regex_incomplete_encoded_interval_spelling,
+          $.regex_invalid_encoded_interval_spelling,
           $.sed_character_escape,
         ),
-    },
-    {
-      reason: "unexpected_interval_separator",
-      outcome: "undefined_syntax",
-      rule: intervalSeparator,
-    },
-    {
-      reason: "missing_interval_minimum",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_missing_interval_minimum,
-    },
-    {
-      id: "incomplete_interval_minimum",
-      reason: "missing_interval_minimum",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_interval_minimum,
-    },
-    {
-      reason: "missing_interval_close",
-      outcome: "undefined_syntax",
-      rule: ($) => $._regex_missing_interval_close,
-    },
-    ...(mode === "bre"
-      ? [
-          {
-            reason: "invalid_interval_syntax",
-            outcome: "undefined_syntax",
-            rule: ($) =>
-              alias(
-                $._regex_invalid_interval_syntax_spelling,
-                $.sed_character_escape,
-              ),
-          },
-          {
-            id: "incomplete_interval_syntax",
-            reason: "invalid_interval_syntax",
-            outcome: "incomplete_syntax",
-            rule: ($) =>
-              alias(
-                $._regex_incomplete_interval_syntax_spelling,
-                $.sed_character_escape,
-              ),
-          },
-          {
-            reason: "invalid_interval_close",
-            outcome: "undefined_syntax",
-            rule: ($) => escapeSpelling($, $._regex_invalid_interval_close),
-          },
-          {
-            id: "incomplete_interval_close",
-            reason: "invalid_interval_close",
-            outcome: "incomplete_syntax",
-            rule: ($) => escapeSpelling($, $._regex_incomplete_interval_close),
-          },
-        ]
-      : [
-          {
-            reason: "leading_duplication_symbol",
-            outcome: "undefined_syntax",
-            rule: ($) =>
-              seq(
-                $._regex_leading_duplication_marker,
-                field("operator", $.ere_dupl_symbol),
-              ),
-          },
-        ]),
+      ),
+    incomplete: ($) =>
+      alias(
+        $.regex_incomplete_encoded_interval_spelling,
+        $.sed_character_escape,
+      ),
+  },
+  unexpected_interval_separator: { undefined: intervalSeparator },
+  missing_interval_minimum: {
+    undefined: ($) => $._regex_missing_interval_minimum,
+    incomplete: ($) => $._regex_incomplete_interval_minimum,
+  },
+  missing_interval_close: {
+    undefined: ($) => $._regex_missing_interval_close,
+    incomplete: ($) => $._regex_incomplete_interval,
+  },
 
-    {
-      reason: "missing_bracket_list",
-      outcome: "undefined_syntax",
-      rule: ($) => $._missing_bracket_list_marker,
-    },
-    {
-      reason: "unclosed_bracket_expression",
-      outcome: "undefined_syntax",
-      rule: ($) => $._unclosed_bracket_expression_marker,
-    },
+  missing_bracket_list: {
+    undefined: marker("missing_bracket_list"),
+    incomplete: marker("incomplete_bracket_list"),
+  },
+  unclosed_bracket_expression: {
+    undefined: marker("unclosed_bracket_expression"),
+    incomplete: marker("incomplete_bracket_expression"),
+  },
+  ambiguous_bracket_expression: {
+    unspecified: ($) => alias($.colon_bracket_expression, $.bracket_expression),
+  },
+  missing_bracket_term_payload: {
+    undefined: ($) => $._regex_missing_bracket_term_payload,
+    incomplete: ($) => $._regex_incomplete_bracket_term_payload,
+  },
+  missing_bracket_term_close: {
+    undefined: ($) => $._regex_missing_bracket_term_close,
+    incomplete: ($) => $._regex_incomplete_bracket_term,
+  },
+  invalid_character_class_name: {
+    undefined: ($) => $._regex_invalid_class_name,
+  },
+  invalid_equivalence_class_element: {
+    undefined: ($) => alias($._regex_meta_char, $.meta_character),
+    incomplete: ($) => alias($._regex_incomplete_meta_char, $.meta_character),
+  },
+  shared_range_endpoint: {
+    undefined: ($) => alias($._regex_shared_range_endpoint, "-"),
+  },
+  character_class_range_start: { undefined: ($) => $.character_class },
+  character_class_range_end: {
+    undefined: ($) => seq($._nonportable_range_end_marker, $.character_class),
+  },
+  equivalence_class_range_start: { unspecified: ($) => $.equivalence_class },
+  equivalence_class_range_end: {
+    unspecified: ($) =>
+      seq($._nonportable_range_end_marker, $.equivalence_class),
+  },
+};
 
-    {
-      reason: "equivalence_class_range_start",
-      outcome: "unspecified_syntax",
-      rule: ($) => $.equivalence_class,
-    },
-    {
-      reason: "equivalence_class_range_end",
-      outcome: "unspecified_syntax",
-      rule: ($) => seq($._nonportable_range_end_marker, $.equivalence_class),
-    },
-    {
-      reason: "ambiguous_bracket_expression",
-      outcome: "unspecified_syntax",
-      rule: ($) => alias($._ambiguous_bracket_expression, $.bracket_expression),
-    },
-    {
-      reason: "blanks_after_negation",
-      outcome: "nonconforming_syntax",
-      rule: ($) => alias(token.immediate(/[ \t]+/), $.blank),
-    },
+const breIssues = {
+  unmatched_subexpression_close: {
+    undefined: backslashReason("regex_unmatched_group_close"),
+  },
+  bre_subexpression_left_anchor: {
+    nonconforming: ($) =>
+      regexSymbol(
+        $,
+        "bre_subexpression_caret",
+        $._regex_bre_subexpression_caret,
+      ),
+  },
+  bre_subexpression_right_anchor: {
+    nonconforming: ($) =>
+      regexSymbol(
+        $,
+        "bre_subexpression_dollar",
+        $._regex_bre_subexpression_dollar,
+      ),
+  },
+  invalid_interval_syntax: {
+    undefined: ($) =>
+      alias($.regex_invalid_interval_syntax_spelling, $.sed_character_escape),
+    incomplete: ($) =>
+      alias(
+        $.regex_incomplete_interval_syntax_spelling,
+        $.sed_character_escape,
+      ),
+  },
+  invalid_interval_close: {
+    undefined: backslashReason("regex_invalid_interval_close"),
+    incomplete: backslashReason("regex_incomplete_interval_close"),
+  },
+};
 
-    ...(mode === "bre"
-      ? [
-          {
-            reason: "bre_subexpression_left_anchor",
-            outcome: "nonconforming_syntax",
-            rule: ($) =>
-              regexSymbol(
-                $,
-                "bre_subexpression_caret",
-                $._regex_bre_subexpression_caret,
-              ),
-          },
-          {
-            reason: "bre_subexpression_right_anchor",
-            outcome: "nonconforming_syntax",
-            rule: ($) =>
-              regexSymbol(
-                $,
-                "bre_subexpression_dollar",
-                $._regex_bre_subexpression_dollar,
-              ),
-          },
-        ]
-      : []),
-    ...["omitted_file_separator", "omitted_label_separator"].map((reason) => ({
-      reason,
-      outcome: "nonconforming_syntax",
-      rule: missing(reason),
-    })),
-    {
-      reason: "excess_address",
-      outcome: "nonconforming_syntax",
-      rule: ($) => field("address", alias($._max0_address, $.address)),
-    },
-    ...[0, 1, 2].map((maximum) => ({
-      id: `excess_address_unit${maximum}`,
-      reason: "excess_address",
-      outcome: "nonconforming_syntax",
-      rule: ($) =>
-        choice(
-          seq(
-            $._address_separator,
-            field("address", alias($[`_max${maximum}_address`], $.address)),
-          ),
-          seq($._comma_address_separator, omittedAddress($)),
-        ),
-    })),
-    {
-      reason: "unknown_function",
-      outcome: "nonconforming_syntax",
-      rule: ($) =>
-        choice(
-          token(prec(-2, unknownFunctionCharacter)),
-          $._single_nul_character,
-        ),
-    },
-    {
-      id: "reserved_unknown_function",
-      reason: "unknown_function",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $._reserved_unknown_function_token,
-    },
-    {
-      reason: "unexpected_command_text",
-      outcome: "nonconforming_syntax",
-      rule: ($) =>
-        seq(
-          choice($._unexpected_command_text, issueField($, "nul_character")),
-          repeat(
-            choice(
-              $._unexpected_command_text,
-              invalidCharacterIssue($, "nul_character"),
-            ),
-          ),
-        ),
-    },
-    {
-      reason: "forbidden_command_separator",
-      outcome: "nonconforming_syntax",
-      rule: ($) => alias(token.immediate(";"), $.command_separator),
-    },
-    {
-      id: "incomplete_command_text",
-      reason: "unexpected_command_text",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._incomplete_command_text,
-    },
-    {
-      reason: "blanks_around_address_separator",
-      outcome: "nonconforming_syntax",
-      rule: ($) => alias($._blanks_around_address_separator, $.blank),
-    },
-    {
-      reason: "missing_address_separator",
-      outcome: "nonconforming_syntax",
-      rule: missing("missing_address_separator"),
-    },
-    {
-      reason: "duplicate_negation",
-      outcome: "nonconforming_syntax",
-      rule: ($) => field("operator", alias("!", $.negation_operator)),
-    },
-    {
-      reason: "unmatched_closing_brace",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $.closing_brace,
-    },
-    {
-      reason: "missing_command_separator",
-      outcome: "nonconforming_syntax",
-      rule: missing("missing_command_separator"),
-    },
-    {
-      id: "missing_separator_before_unmatched_brace",
-      reason: "missing_command_separator",
-      outcome: "nonconforming_syntax",
-      rule: missing("missing_separator_before_unmatched_brace"),
-    },
-    {
-      id: "missing_separator_after_unmatched_brace",
-      reason: "missing_command_separator",
-      outcome: "nonconforming_syntax",
-      rule: missing("missing_separator_after_unmatched_brace"),
-    },
+const ereIssues = {
+  leading_duplication_symbol: {
+    undefined: ($) =>
+      seq(
+        $._regex_leading_duplication_marker,
+        field("operator", $.ere_dupl_symbol),
+      ),
+  },
+};
 
-    {
-      reason: "invalid_substitution_flag",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $._invalid_substitution_flag,
-    },
-    {
-      reason: "invalid_delimiter",
-      outcome: "nonconforming_syntax",
-      rule: ($) => choice(token(/\\/), $._single_nul_character),
-    },
-    {
-      reason: "unterminated_regular_expression",
-      outcome: "nonconforming_syntax",
-      rule: ($) =>
-        choice(
-          $._regex_line_unterminated_address,
-          $._regex_line_unterminated_substitute,
-        ),
-    },
-    {
-      reason: "trailing_regular_expression_backslash",
-      outcome: "undefined_syntax",
-      rule: ($) => escapeSpelling($, $._regex_trailing_backslash),
-    },
-    {
-      reason: "forbidden_regular_expression_newline",
-      outcome: "nonconforming_syntax",
-      rule: ($) => escapeSpelling($, $._regex_forbidden_newline_escape),
-    },
-    {
-      reason: "unterminated_replacement",
-      outcome: "nonconforming_syntax",
-      rule: ($) => $._replacement_line_unterminated,
-    },
-    {
-      reason: "unterminated_translation",
-      outcome: "nonconforming_syntax",
-      rule: ($) =>
-        choice(
-          $._translate_line_unterminated_source,
-          $._translate_line_unterminated_destination,
-        ),
-    },
-    ...boundaryMissingReasons.map((reason) => ({
-      id: `nonconforming_${reason}`,
-      reason,
-      outcome: "nonconforming_syntax",
-      rule: missing(`nonconforming_${reason}`),
-    })),
-    ...missingCommandDefinitions.map(({ reason, rule }) => ({
-      reason,
-      outcome: "incomplete_syntax",
-      rule: rule ?? missing(reason),
-    })),
-    {
-      id: "incomplete_unclosed_subexpression",
-      reason: "unclosed_subexpression",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_group,
-    },
-    {
-      id: "incomplete_bracket_term",
-      reason: "missing_bracket_term_close",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_bracket_term,
-    },
-    {
-      id: "incomplete_missing_bracket_list",
-      reason: "missing_bracket_list",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._incomplete_bracket_list_marker,
-    },
-    {
-      id: "incomplete_unclosed_bracket_expression",
-      reason: "unclosed_bracket_expression",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._incomplete_bracket_expression_marker,
-    },
-    {
-      id: "incomplete_interval",
-      reason: "missing_interval_close",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._regex_incomplete_interval,
-    },
-    {
-      id: "incomplete_missing_command_separator",
-      reason: "missing_command_separator",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._incomplete_command_separator_marker,
-    },
-    {
-      id: "incomplete_regular_expression",
-      reason: "unterminated_regular_expression",
-      outcome: "incomplete_syntax",
-      rule: ($) =>
-        choice($._regex_unterminated_address, $._regex_unterminated_substitute),
-    },
-    {
-      reason: "incomplete_regular_expression_escape",
-      outcome: "incomplete_syntax",
-      rule: ($) => escapeSpelling($, $._regex_incomplete_escape),
-    },
-    {
-      id: "incomplete_replacement",
-      reason: "unterminated_replacement",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._replacement_unterminated,
-    },
-    {
-      reason: "incomplete_replacement_escape",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._replacement_incomplete_escape,
-    },
-    {
-      id: "incomplete_translation",
-      reason: "unterminated_translation",
-      outcome: "incomplete_syntax",
-      rule: ($) =>
-        choice(
-          $._translate_unterminated_source,
-          $._translate_unterminated_destination,
-        ),
-    },
-    {
-      reason: "incomplete_translation_escape",
-      outcome: "incomplete_syntax",
-      rule: ($) => $._translate_incomplete_escape,
-    },
-  ];
-}
+const issueDefinitions = { ...commonIssues, ...breIssues, ...ereIssues };
 
 function regexSymbolTokens(mode) {
-  const operators = [
+  return [
     "one_or_more",
     "zero_or_one",
     "alternation_operator",
@@ -2041,8 +1597,6 @@ function regexSymbolTokens(mode) {
     "group_close",
     "interval_open",
     "interval_close",
-  ];
-  const characters = [
     "beginning_anchor",
     "end_anchor",
     "period",
@@ -2053,16 +1607,11 @@ function regexSymbolTokens(mode) {
     ...(mode === "bre"
       ? ["bre_subexpression_caret", "bre_subexpression_dollar"]
       : ["repetition_modifier"]),
-  ];
-  return [
-    ...[...characters, ...operators].flatMap((name) => [
-      `regex_${name}`,
-      `regex_encoded_${name}`,
-    ]),
-    ...(mode === "bre" ? characters : [...characters, ...operators]).map(
-      (name) => `regex_escaped_${name}`,
-    ),
-  ];
+  ].flatMap((name) => [
+    `regex_${name}`,
+    `regex_escaped_${name}`,
+    `regex_encoded_${name}`,
+  ]);
 }
 
 export function externalTokens(mode) {
@@ -2087,17 +1636,19 @@ export function externalTokens(mode) {
     "regex_backreference",
     "escape_argument",
     "reference_number",
+    "escaped_reference_number",
     "encoded_reference_number",
     "regex_encoded_backreference",
     "regex_incomplete_escape",
     "regex_trailing_backslash",
     "regex_forbidden_newline_escape",
     "escape_prefix",
+    "character_escape_prefix",
     "invalid_control_escape",
     "incomplete_control_escape",
     "invalid_character",
     "nul_character",
-    "single_nul_character",
+    "single_character",
     "regex_unclosed_group",
     "regex_incomplete_group",
     "regex_invalid_interval",
@@ -2139,10 +1690,6 @@ export function externalTokens(mode) {
     "regex_missing_bracket_term_payload",
     "regex_incomplete_bracket_term_payload",
     "regex_shared_range_endpoint",
-    "ambiguous_bracket_expression_marker",
-    "missing_bracket_list_marker",
-    "unclosed_bracket_expression_marker",
-    "nonportable_range_end_marker",
     "regex_unterminated_address",
     "regex_unterminated_substitute",
     "replacement_literal",
@@ -2177,7 +1724,7 @@ export function externalTokens(mode) {
     "argument_separator",
     "brace_leading_blanks",
     "block_trailing_blanks",
-    "empty_command_marker",
+    "script_trailing_blanks",
     "reserved_unknown_function_token",
     "regex_incomplete_bracket_term",
     "regex_line_unterminated_address",
@@ -2186,7 +1733,7 @@ export function externalTokens(mode) {
     "translate_line_unterminated_source",
     "translate_line_unterminated_destination",
     "blanks_around_address_separator",
-    ...missingMarkerNames().map((name) => `${name}_marker`),
+    ...markers.map((name) => `${name}_marker`),
     "unexpected_command_text",
     "incomplete_command_text",
     "error_sentinel",
@@ -2210,29 +1757,23 @@ function defineGrammar(name, mode) {
       ...(mode === "ere"
         ? [[$.ere_branch], [$.extended_reg_exp], [$._ere_alternative]]
         : []),
-      [$._command_list],
-      [$._initial_suppressing_comment_command_list],
-      [$._command_unit, $._command_item],
-      [$.address_clause, $._max1_address_clause],
-      [$._double_address_clause, $._excess_address_unit1_reason],
-      [$.address, $._max0_address],
-      [$.address, $._max1_address],
-      [
-        $._omitted_first_address_reason,
-        $._omitted_first_address_unit0_reason,
-        $._omitted_first_address_unit1_reason,
-      ],
-      [
-        $._omitted_first_address_unit0_reason,
-        $._omitted_first_address_unit1_reason,
-      ],
     ],
   };
-  const rules = { ...sedRules(mode), ...encodedRegexRules(mode) };
-  const issues = defineIssueRules(issueDefinitions(mode));
+  const rules = {
+    ...sedRules(mode),
+    ...escapeSpellingRules(mode),
+    ...interruptedEscapeRules(),
+    ...defineIssueRules(commonIssues),
+  };
   return mode === "bre"
-    ? grammar({ ...options, rules: { ...rules, ...breRules(), ...issues } })
-    : grammar({ ...options, rules: { ...rules, ...ereRules(), ...issues } });
+    ? grammar({
+        ...options,
+        rules: { ...rules, ...breRules(), ...defineIssueRules(breIssues) },
+      })
+    : grammar({
+        ...options,
+        rules: { ...rules, ...ereRules(), ...defineIssueRules(ereIssues) },
+      });
 }
 
 export default defineGrammar;

@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -168,8 +169,21 @@ function main(args) {
         }
       }
     }
+    const queries = "bindings/swift/queries";
+    const directory = join(root, queries);
+    const expected = listFiles(join(generatedRoot, queries));
+    for (const file of expected) {
+      const path = join(queries, file);
+      if (different(join(generatedRoot, path), join(root, path)))
+        stale.push(path);
+    }
+    if (existsSync(directory)) {
+      for (const file of listFiles(directory)) {
+        if (!expected.includes(file)) stale.push(join(queries, file));
+      }
+    }
     if (stale.length > 0) {
-      console.error("Generated parser files are stale or missing:");
+      console.error("Generated files differ:");
       for (const path of stale) console.error(`  ${path}`);
       console.error("Run npm run generate and review the results.");
       failed = true;

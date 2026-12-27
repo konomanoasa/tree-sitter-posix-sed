@@ -371,8 +371,8 @@ static void test_encoding_issues_preserve_construct_state(void) {
         .delimiter = '/',
         .mode = contexts[context].mode,
         .regex_state = contexts[context].bracket_state,
-        .regex_position = REGEX_AT_BRANCH_START,
-        .regex_in_interval = contexts[context].interval,
+        .regex_position = contexts[context].interval ? REGEX_IN_INTERVAL
+                                                     : REGEX_AT_BRANCH_START,
         .regex_bracket_term_state = contexts[context].term_state,
         .regex_group_depth = 3,
       };
@@ -395,9 +395,11 @@ static void test_encoding_issues_preserve_construct_state(void) {
       assert(state.mode == initial.mode);
       assert(state.delimiter == '/');
       assert(state.regex_group_depth == initial.regex_group_depth);
-      assert(state.regex_in_interval == initial.regex_in_interval);
       if (is_regex_mode(state.mode)) {
-        assert(state.regex_position == REGEX_AFTER_ATOM);
+        assert(
+          state.regex_position ==
+          (contexts[context].interval ? REGEX_IN_INTERVAL : REGEX_AFTER_ATOM)
+        );
       }
       if (initial.regex_state == REGEX_BRACKET_FIRST) {
         assert(state.regex_state == REGEX_BRACKET_BODY);
@@ -588,15 +590,9 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
     MockLexer opening = make_mock_lexer(cases[index].opening_source);
     bool opening_symbols[TOKEN_COUNT] = {false};
     opening_symbols[cases[index].opening_symbol] = true;
-    TSSymbol symbol = ERROR_SENTINEL;
 
-    assert(scan_regex_bracket_opener(
-      &opening.lexer,
-      &state,
-      opening_symbols,
-      &symbol
-    ));
-    assert(symbol == cases[index].opening_symbol);
+    assert(scan_regex_bracket_opener(&opening.lexer, &state, opening_symbols));
+    assert(opening.lexer.result_symbol == cases[index].opening_symbol);
     assert(opening.mark == 1);
     assert(opening.source[opening.mark] == cases[index].closing_source[0]);
     assert(state.regex_state == REGEX_BRACKET_BODY);
@@ -615,15 +611,11 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
     MockLexer closing = make_mock_lexer(cases[index].closing_source);
     bool closing_symbols[TOKEN_COUNT] = {false};
     closing_symbols[cases[index].closing_symbol] = true;
-    symbol = ERROR_SENTINEL;
 
-    assert(scan_regex_bracket_term_close(
-      &closing.lexer,
-      &state,
-      closing_symbols,
-      &symbol
-    ));
-    assert(symbol == cases[index].closing_symbol);
+    assert(
+      scan_regex_bracket_term_close(&closing.lexer, &state, closing_symbols)
+    );
+    assert(closing.lexer.result_symbol == cases[index].closing_symbol);
     assert(closing.mark == 1);
     assert(closing.source[closing.mark] == ']');
     assert(state.regex_bracket_term_state == REGEX_BRACKET_TERM_NONE);
@@ -636,13 +628,11 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
     ScannerState expected = incomplete_state;
     char incomplete_source[] = {cases[index].closing_source[0], 'x', '\0'};
     MockLexer incomplete = make_mock_lexer(incomplete_source);
-    symbol = ERROR_SENTINEL;
 
     assert(!scan_regex_bracket_term_close(
       &incomplete.lexer,
       &incomplete_state,
-      closing_symbols,
-      &symbol
+      closing_symbols
     ));
     assert_same_state(&expected, &incomplete_state);
   }
@@ -653,12 +643,9 @@ static void test_bracket_term_delimiter_leaf_ranges(void) {
   MockLexer opening = make_mock_lexer("[x");
   bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[REGEX_BRACKET_LITERAL] = true;
-  TSSymbol symbol = ERROR_SENTINEL;
 
-  assert(
-    scan_regex_bracket_opener(&opening.lexer, &state, valid_symbols, &symbol)
-  );
-  assert(symbol == REGEX_BRACKET_LITERAL);
+  assert(scan_regex_bracket_opener(&opening.lexer, &state, valid_symbols));
+  assert(opening.lexer.result_symbol == REGEX_BRACKET_LITERAL);
   assert(opening.mark == 1);
   assert(opening.source[opening.mark] == 'x');
   assert(state.regex_state == REGEX_BRACKET_BODY);
@@ -696,15 +683,9 @@ static void test_bracket_term_payload_owns_embedded_closing_brackets(void) {
     MockLexer mock = make_mock_lexer(cases[index].source);
     bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[index].expected] = true;
-    TSSymbol symbol = ERROR_SENTINEL;
 
-    assert(scan_regex_bracket_term_content(
-      &mock.lexer,
-      &state,
-      valid_symbols,
-      &symbol
-    ));
-    assert(symbol == cases[index].expected);
+    assert(scan_regex_bracket_term_content(&mock.lexer, &state, valid_symbols));
+    assert(mock.lexer.result_symbol == cases[index].expected);
     assert(mock.mark == cases[index].expected_mark);
     assert(state.regex_bracket_term_state == cases[index].term_state);
     assert(state.regex_bracket_term_has_content);
@@ -733,8 +714,8 @@ static void test_regex_closers_at_source_boundaries(void) {
       .delimiter = cases[index].delimiter,
       .mode = MODE_SUBSTITUTE_PATTERN,
       .regex_state = REGEX_OUTSIDE_BRACKET,
-      .regex_position = REGEX_AFTER_ATOM,
-      .regex_in_interval = cases[index].in_interval,
+      .regex_position =
+        cases[index].in_interval ? REGEX_IN_INTERVAL : REGEX_AFTER_ATOM,
       .regex_group_depth = cases[index].in_interval ? 0 : 1,
     };
     MockLexer mock = make_mock_lexer(cases[index].source);
@@ -747,7 +728,7 @@ static void test_regex_closers_at_source_boundaries(void) {
     assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
     assert(mock.lexer.result_symbol == cases[index].expected);
     assert(mock.mark == 0);
-    assert(!state.regex_in_interval);
+    assert(!in_interval(&state));
     assert(state.regex_group_depth == 0);
   }
 }
@@ -756,8 +737,7 @@ static void test_numeric_escape_lookahead_preserves_interval_marks(void) {
   ScannerState state = {
     .delimiter = '5',
     .mode = MODE_SUBSTITUTE_PATTERN,
-    .regex_position = REGEX_AFTER_ATOM,
-    .regex_in_interval = true,
+    .regex_position = REGEX_IN_INTERVAL,
   };
   ScannerState initial = state;
   MockLexer mock = make_mock_lexer("\\d49\\x3\\55");
@@ -884,8 +864,7 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
       .delimiter = cases[index].delimiter,
       .mode = MODE_REGEX_ADDRESS,
       .regex_state = REGEX_OUTSIDE_BRACKET,
-      .regex_position = REGEX_AFTER_ATOM,
-      .regex_in_interval = true,
+      .regex_position = REGEX_IN_INTERVAL,
     };
     MockLexer mock = make_mock_lexer(cases[index].source);
     bool valid_symbols[TOKEN_COUNT] = {false};
@@ -900,7 +879,7 @@ static void test_bre_interval_backslash_requires_a_completable_closer(void) {
     assert(sed_scanner_scan(&state, &mock.lexer, valid_symbols));
     assert(mock.lexer.result_symbol == cases[index].expected);
     assert(mock.mark == cases[index].expected_mark);
-    assert(state.regex_in_interval == !cases[index].has_minimum);
+    assert(in_interval(&state) == !cases[index].has_minimum);
   }
 }
 #endif

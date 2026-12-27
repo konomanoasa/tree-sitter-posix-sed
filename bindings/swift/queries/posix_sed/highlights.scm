@@ -19,10 +19,10 @@
 ] @string.escape
 
 (sed_boundary_assertion
-  !argument) @operator
+  !escape) @operator
 
 (sed_character_class
-  !argument) @character.special
+  !escape) @character.special
 
 (negation_operator) @operator
 

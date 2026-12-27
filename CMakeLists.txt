@@ -68,12 +68,11 @@ configure_file(bindings/c/tree-sitter-posix-sed.pc.in tree-sitter-posix-sed.pc @
 install(TARGETS tree-sitter-posix-sed)
 install(FILES bindings/c/tree_sitter/tree-sitter-posix-sed.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/tree_sitter")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-posix-sed.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-set(highlights "")
-foreach(grammar posix_sed posix_sed_ere)
-  set(query "${CMAKE_CURRENT_SOURCE_DIR}/queries/${grammar}/highlights.scm")
-  list(APPEND highlights "${query}")
-  install(FILES "${query}" DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/${grammar}")
-endforeach()
+set(posix_sed_query "${CMAKE_CURRENT_SOURCE_DIR}/queries/highlights.scm")
+set(posix_sed_ere_query "${CMAKE_CURRENT_SOURCE_DIR}/posix_sed_ere/queries/highlights.scm")
+set(highlights "${posix_sed_query}" "${posix_sed_ere_query}")
+install(FILES "${posix_sed_query}" DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed")
+install(FILES "${posix_sed_ere_query}" DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/posix_sed_ere")
 
 add_custom_target(ts-test
   COMMAND node scripts/tree-sitter.js test-corpus --rebuild

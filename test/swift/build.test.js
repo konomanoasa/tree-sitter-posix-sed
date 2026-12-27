@@ -26,7 +26,7 @@ test("a Swift package uses all public grammars and their highlights from the npm
     assert.equal(libraries.length, 1);
     assert.equal(libraries[0].name, manifest.name);
     assert.deepEqual(libraries[0].resources, [
-      { path: "queries", rule: { copy: {} } },
+      { path: "bindings/swift/queries", rule: { copy: {} } },
     ]);
   }
   const runtime = manifest.dependencies

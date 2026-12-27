@@ -6,7 +6,7 @@
       "title": "POSIX sed",
       "scope": "source.posix_sed",
       "path": ".",
-      "highlights": "queries/posix_sed/highlights.scm",
+      "highlights": "queries/highlights.scm",
       "external-files": [
         "common/grammar.js",
         "common/scanner.h",
@@ -18,7 +18,7 @@
       "title": "POSIX sed (ERE)",
       "scope": "source.posix_sed.ere",
       "path": "posix_sed_ere",
-      "highlights": "queries/posix_sed_ere/highlights.scm",
+      "highlights": "posix_sed_ere/queries/highlights.scm",
       "external-files": [
         "common/grammar.js",
         "common/scanner.h",

@@ -23,10 +23,6 @@ npm install @konomanoasa/tree-sitter-posix-sed
 | `posix_sed`     | POSIX BRE |
 | `posix_sed_ere` | POSIX ERE |
 
-## Parsing Policy
-
-[Parsing Policy](PARSING_POLICY.md)
-
 ## Development
 
 ```sh

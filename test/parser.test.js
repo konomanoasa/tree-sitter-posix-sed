@@ -103,6 +103,71 @@ for (const grammar of grammars) {
     );
   });
 
+  test(`${grammar.name}: an escape keeps its node before an invalid byte`, () => {
+    const interval =
+      grammar.name === "posix_sed" ? ["/a\\{", "\\}/p"] : ["/a{", "}/p"];
+    for (const { byte, regexReason, reason } of [
+      {
+        byte: 0,
+        regexReason: "invalid_regular_expression_character",
+        reason: "nul_character",
+      },
+      {
+        byte: 0xff,
+        regexReason: "invalid_encoding",
+        reason: "invalid_encoding",
+      },
+    ]) {
+      for (const [prefix, spelling, suffix, kind] of [
+        ["/", "\\c", "*/p", "sed_character_escape"],
+        ["/", "\\x5c", "*/p", "sed_character_escape"],
+        [interval[0], "\\c", interval[1], "sed_character_escape"],
+        [interval[0], "\\d092", interval[1], "sed_character_escape"],
+        ["s/a/", "\\c", "/", "replacement_escape"],
+        ["y/", "\\c", "/x/", "translation_escape"],
+        ["a\\\n", "\\c", "\n", "text_escape"],
+      ]) {
+        const start = prefix.length;
+        const end = start + spelling.length;
+        const source = Buffer.concat([
+          Buffer.from(prefix + spelling),
+          Buffer.from([byte]),
+          Buffer.from(suffix),
+        ]);
+        const context = JSON.stringify(source.toString("latin1"));
+        const fresh = parseSuccessfully(grammar.scope, source);
+        assert.deepEqual(
+          fresh.nodes
+            .filter(
+              ({ field, kind: type }) => field === "issue" || type === kind,
+            )
+            .map(({ kind, startByte, endByte }) => [kind, startByte, endByte]),
+          [
+            [kind, start, end],
+            ["syntax_issue", end, end + 1],
+          ],
+          context,
+        );
+        assert.equal(
+          issueSignatures(fresh.nodes)[0].reason,
+          kind === "sed_character_escape" ? regexReason : reason,
+          context,
+        );
+        const history = Buffer.concat([
+          Buffer.from(`${prefix}${spelling}a`),
+          source.subarray(end),
+        ]);
+        assertIncrementalContract(
+          fresh,
+          parse(grammar.scope, history, [
+            { byte: end, deleteBytes: 1, insert: "" },
+          ]),
+          context,
+        );
+      }
+    }
+  });
+
   test(`${grammar.name}: expanded and residual backslashes are incomplete only at EOF`, () => {
     for (const { prefix, delimiter, start } of [
       { prefix: "s/a\\x5c", delimiter: "/", start: 3 },
@@ -2155,6 +2220,84 @@ for (const grammar of grammars) {
   });
 }
 
+for (const grammar of grammars) {
+  test(`${grammar.name}: an open interval escape is incomplete only if text can complete an interval token`, () => {
+    const extended = grammar.name === "posix_sed_ere";
+    const character = "invalid_interval_character";
+    const open = extended
+      ? "incomplete_regular_expression_escape"
+      : "invalid_interval_close";
+    for (const { delimiter = "/", content, length = 3, incomplete, reason } of [
+      { content: String.raw`1\x3`, incomplete: true, reason: character },
+      { content: String.raw`1\x2`, incomplete: true, reason: character },
+      { content: String.raw`1,\x2`, incomplete: false, reason: character },
+      { content: String.raw`1\x5`, incomplete: !extended, reason: character },
+      { content: String.raw`1\x7`, incomplete: extended, reason: character },
+      {
+        content: String.raw`1\c\\\\`,
+        length: 2,
+        incomplete: false,
+        reason: character,
+      },
+      {
+        delimiter: "x",
+        content: String.raw`1\c\\\\`,
+        length: 2,
+        incomplete: true,
+        reason: open,
+      },
+      {
+        delimiter: "}",
+        content: String.raw`1\c\\\\`,
+        length: 2,
+        incomplete: !extended,
+        reason: extended ? character : open,
+      },
+    ]) {
+      const brace = extended ? "{" : String.raw`\{`;
+      const source = `s${delimiter}a${brace}${content}`;
+      const end = source.length;
+      assert.deepEqual(
+        issueSignatures(parseSuccessfully(grammar.scope, source).nodes).filter(
+          ({ range }) => range === `[0, ${end - length}] - [0, ${end}]`,
+        ),
+        [
+          {
+            outcome: incomplete ? "incomplete_syntax" : "undefined_syntax",
+            reason,
+            range: `[0, ${end - length}] - [0, ${end}]`,
+          },
+        ],
+        source,
+      );
+    }
+  });
+}
+
+test("posix_sed: a literal interval is incomplete only if text can complete its syntax", () => {
+  for (const { content, incomplete } of [
+    { content: "", incomplete: true },
+    { content: "\\", incomplete: true },
+    { content: String.raw`\x5c`, incomplete: false },
+    { content: String.raw`\x5c\x7`, incomplete: false },
+    { content: String.raw`1\x5c`, incomplete: true },
+    { content: String.raw`1\x5c\x7`, incomplete: true },
+    { content: String.raw`1\x2`, incomplete: true },
+    { content: String.raw`1,\x2`, incomplete: false },
+  ]) {
+    const source = String.raw`s/a\b\{${content}`;
+    assert.deepEqual(
+      issueSignatures(parseSuccessfully("source.posix_sed", source).nodes)[0],
+      {
+        outcome: incomplete ? "incomplete_syntax" : "undefined_syntax",
+        reason: "invalid_interval_syntax",
+        range: "[0, 5] - [0, 7]",
+      },
+      source,
+    );
+  }
+});
+
 test("posix_sed: BRE dollar classification tracks every byte of multibyte lookahead", () => {
   for (const [delimiter, alternative] of [
     ["é", "è"],
@@ -2883,7 +3026,7 @@ const unspecifiedEscapeCases = [
     source: String.raw`s}a\{1\c\\\\}}X}`,
     nodes: [
       ["invalid_interval_character", 6, 10],
-      [String.raw`"\\}"`, 10, 13],
+      ["escaped_delimiter", 10, 13],
       ["replacement_literal", 14, 15],
     ],
     issues: ["undefined_syntax/invalid_interval_character"],
@@ -2895,7 +3038,7 @@ const unspecifiedEscapeCases = [
     nodes: [
       ["invalid_interval_character", 6, 10],
       ["missing_interval_close", 10, 10],
-      [String.raw`"\\|"`, 10, 13],
+      ["escaped_delimiter", 10, 13],
       ["replacement_literal", 15, 16],
     ],
     issues: [

@@ -138,6 +138,10 @@
         "required": true,
         "types": [
           {
+            "type": "escaped_delimiter",
+            "named": true
+          },
+          {
             "type": "group_number",
             "named": true
           },
@@ -855,16 +859,6 @@
     "type": "ere_dupl_symbol",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      },
       "closing": {
         "multiple": false,
         "required": false,
@@ -1014,10 +1008,6 @@
       "multiple": true,
       "required": false,
       "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        },
         {
           "type": "escaped_delimiter",
           "named": true
@@ -1273,24 +1263,13 @@
   {
     "type": "forbidden_regular_expression_newline",
     "named": true,
-    "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "escape_introducer",
+          "type": "sed_character_escape",
           "named": true
         }
       ]
@@ -1478,24 +1457,13 @@
   {
     "type": "incomplete_regular_expression_escape",
     "named": true,
-    "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "escape_introducer",
+          "type": "sed_character_escape",
           "named": true
         }
       ]
@@ -1693,24 +1661,25 @@
   {
     "type": "invalid_control_escape",
     "named": true,
-    "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": false,
-      "required": false,
+      "required": true,
       "types": [
         {
-          "type": "escape_introducer",
+          "type": "replacement_escape",
+          "named": true
+        },
+        {
+          "type": "sed_character_escape",
+          "named": true
+        },
+        {
+          "type": "text_escape",
+          "named": true
+        },
+        {
+          "type": "translation_escape",
           "named": true
         }
       ]
@@ -2223,16 +2192,6 @@
     "type": "one_char_or_coll_elem_ere",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      },
       "issue": {
         "multiple": false,
         "required": false,
@@ -2254,10 +2213,6 @@
         },
         {
           "type": "bracket_expression",
-          "named": true
-        },
-        {
-          "type": "escape_introducer",
           "named": true
         },
         {
@@ -2424,16 +2379,6 @@
     "type": "replacement",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      },
       "issue": {
         "multiple": true,
         "required": false,
@@ -2449,10 +2394,6 @@
       "multiple": true,
       "required": false,
       "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        },
         {
           "type": "escaped_newline",
           "named": true
@@ -2587,52 +2528,32 @@
     "type": "sed_boundary_assertion",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
+      "escape": {
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "escape_argument",
+            "type": "sed_character_escape",
             "named": true
           }
         ]
       }
-    },
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        }
-      ]
     }
   },
   {
     "type": "sed_character_class",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
+      "escape": {
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "escape_argument",
+            "type": "sed_character_escape",
             "named": true
           }
         ]
       }
-    },
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -2939,16 +2860,6 @@
     "type": "text",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      },
       "issue": {
         "multiple": true,
         "required": false,
@@ -2964,10 +2875,6 @@
       "multiple": true,
       "required": false,
       "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        },
         {
           "type": "text_escape",
           "named": true
@@ -3027,24 +2934,13 @@
   {
     "type": "trailing_regular_expression_backslash",
     "named": true,
-    "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
       "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "escape_introducer",
+          "type": "sed_character_escape",
           "named": true
         }
       ]
@@ -3166,16 +3062,6 @@
     "type": "translation_string",
     "named": true,
     "fields": {
-      "argument": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "escape_argument",
-            "named": true
-          }
-        ]
-      },
       "issue": {
         "multiple": true,
         "required": false,
@@ -3191,10 +3077,6 @@
       "multiple": true,
       "required": false,
       "types": [
-        {
-          "type": "escape_introducer",
-          "named": true
-        },
         {
           "type": "translation_escape",
           "named": true

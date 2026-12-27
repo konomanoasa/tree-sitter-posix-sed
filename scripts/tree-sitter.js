@@ -34,16 +34,18 @@ export const grammars = configuration.grammars.map((grammar) => {
     "external-files": externalFiles,
   } = grammar;
   if (
-    ![name, path, scope].every(
+    ![name, path, scope, highlights].every(
       (value) => typeof value === "string" && value.length > 0,
     )
   )
-    throw new Error("Each grammar requires a name, path and scope.");
+    throw new Error(
+      "Each grammar requires a name, path, scope and highlights file.",
+    );
   return {
     name,
     path,
     scope,
-    highlights: [].concat(highlights ?? []),
+    highlights,
     externalFiles: externalFiles ?? [],
   };
 });
@@ -195,6 +197,15 @@ export function generateParsers(outputRoot = root) {
       join(output, "tokens.h"),
       tokenHeader(grammar.name, externals),
     );
+    cpSync(
+      join(root, grammar.highlights),
+      join(
+        outputRoot,
+        "bindings/swift/queries",
+        grammar.name,
+        "highlights.scm",
+      ),
+    );
   }
 }
 
@@ -237,10 +248,11 @@ function testCorpus(runner, args) {
   copyFiles(
     [
       "package.json",
-      ...grammars.flatMap(({ path, externalFiles }) => [
+      ...grammars.flatMap(({ path, externalFiles, highlights }) => [
         join(path, "grammar.js"),
         join(path, "src"),
         ...externalFiles,
+        highlights,
       ]),
       "tree-sitter.json",
     ],
@@ -283,7 +295,7 @@ function checkQueries() {
       "--format",
       "--config",
       readFileSync(join(root, ".tsqueryrc.json"), "utf8"),
-      "queries",
+      ...grammars.map(({ highlights }) => highlights),
     ],
     {
       cwd: root,

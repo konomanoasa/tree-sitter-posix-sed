@@ -172,9 +172,7 @@ before(() => {
     captureNames,
   });
   for (const grammar of grammars) {
-    const query = grammar.highlights
-      .map((path) => readFileSync(join(root, path), "utf8"))
-      .join("\n");
+    const query = readFileSync(join(root, grammar.highlights), "utf8");
     writeFileSync(join(directory, `${grammar.name}.scm`), query);
   }
 });
@@ -637,6 +635,19 @@ const finalCaptureCases = [
       [11, 12, "string.special.symbol"],
       [12, 13, "string.special.symbol"],
       [13, 14, "punctuation.delimiter"],
+    ],
+  },
+  {
+    name: "encoded classes and boundaries retain their escape captures",
+    source: String.raw`/\w\x5cw\b\x5cb/p`,
+    captures: [
+      [0, 1, "punctuation.delimiter"],
+      [1, 3, "character.special"],
+      [3, 8, "string.escape"],
+      [8, 10, "operator"],
+      [10, 15, "string.escape"],
+      [15, 16, "punctuation.delimiter"],
+      [16, 17, "keyword"],
     ],
   },
   {

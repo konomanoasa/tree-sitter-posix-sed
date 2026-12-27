@@ -11,7 +11,7 @@ function read(path) {
 function language(name, path = name) {
   const result = binding[name];
   result.nodeTypeInfo = JSON.parse(read(`${path}/src/node-types.json`));
-  result.HIGHLIGHTS_QUERY = read(`queries/${name}/highlights.scm`);
+  result.HIGHLIGHTS_QUERY = read(`${path}/queries/highlights.scm`);
   return result;
 }
 

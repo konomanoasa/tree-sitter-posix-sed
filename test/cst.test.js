@@ -85,6 +85,36 @@ function parseCorpus(text) {
   return cases;
 }
 
+const nodeLanguages = { posix_sed, posix_sed_ere };
+const fieldNames = [
+  ...new Set(
+    Object.values(nodeLanguages).flatMap(({ nodeTypeInfo }) =>
+      nodeTypeInfo.flatMap((info) =>
+        "fields" in info ? Object.keys(info.fields) : [],
+      ),
+    ),
+  ),
+];
+
+function assertFieldLookups(language, source) {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const nodes = [parser.parse(source).rootNode];
+  for (const node of nodes) {
+    const fields = node.children.map((_, index) =>
+      node.fieldNameForChild(index),
+    );
+    for (const field of fieldNames) {
+      assert.equal(
+        node.childForFieldName(field)?.id,
+        node.children[fields.indexOf(field)]?.id,
+        `${JSON.stringify(source)}: ${field} of ${node.type} at ${node.startIndex}`,
+      );
+    }
+    nodes.push(...node.children);
+  }
+}
+
 const largeReplacementCharacters = 80_000;
 const largeCommandCount = 16_000;
 const nestedBlockDepth = 2_000;
@@ -115,6 +145,13 @@ test("posix_sed: corpus reader preserves source and language selection", () => {
 const corpusDirectory = join(root, "test", "corpus");
 for (const file of readdirSync(corpusDirectory).sort()) {
   const cases = parseCorpus(readFileSync(join(corpusDirectory, file), "utf8"));
+  for (const [name, language] of Object.entries(nodeLanguages)) {
+    test(`${name}: ${file}: field lookups return only direct children`, () => {
+      for (const { languages, source } of cases) {
+        if (languages.includes(name)) assertFieldLookups(language, source);
+      }
+    });
+  }
   for (const { name, languages, source } of cases) {
     for (const language of languages) {
       const grammar = grammars.find(({ name }) => name === language);
@@ -128,6 +165,73 @@ for (const file of readdirSync(corpusDirectory).sort()) {
       });
     }
   }
+}
+
+for (const [name, language] of Object.entries(nodeLanguages)) {
+  test(`${name}: nested fields belong only to their direct owner`, () => {
+    for (const source of [
+      "{",
+      "}",
+      "a/",
+      "#n",
+      "#n\0",
+      "1q",
+      ",q",
+      "1 :",
+      ",,",
+      "!!",
+      "p\0",
+      "s///wp",
+      "s/a/b/w",
+      "s//b/\0g",
+      "s/[[=a=]-z",
+      "/[----c]/p",
+      "/[:alpha:]/p",
+      "/{/p",
+      String.raw`/a\x2a/p`,
+      String.raw`/a\x5cw\x5cb\x5c/p`,
+      String.raw`/\c\\/p`,
+      String.raw`s/a/\x41\c\x/`,
+      String.raw`y/\x41\c\x/ab/`,
+      "a\\\n\\cA\\c\\x\n",
+    ]) {
+      assertFieldLookups(language, source);
+    }
+  });
+
+  test(`${name}: a parse resumed after any stop keeps its tree`, () => {
+    const parser = new Parser();
+    parser.setLanguage(language);
+    for (const [opening, unit, closing] of [
+      ["", "p\n}", ""],
+      ["{", "p\n\ud800\n", "}"],
+      ["/[", "a\ud800", "]/p"],
+      ["", ";", "/[[:a:]-\\"],
+    ]) {
+      for (let count = 1; count <= 45; count++) {
+        const source = opening + unit.repeat(count) + closing;
+        let callbacks = 0;
+        const countCallbacks = () => {
+          callbacks++;
+          return false;
+        };
+        const expected = parser
+          .parse(source, null, { progressCallback: countCallbacks })
+          .rootNode.toString();
+        for (let stop = 1; stop <= callbacks; stop++) {
+          let calls = 0;
+          const options = { progressCallback: () => ++calls === stop };
+          const context = `${JSON.stringify(unit)} x ${count}, stop ${stop}`;
+          assert.equal(parser.parse(source, null, options), null, context);
+          assert.equal(
+            parser.parse(source, null, options).rootNode.toString(),
+            expected,
+            context,
+          );
+        }
+      }
+    }
+  });
 }
 
 const cstSource = "# é\n1,";
@@ -326,16 +430,10 @@ function checkSourceChildren(nodeTypes, grammar, displayPath) {
   const bre = grammar.name === "posix_sed";
   const closer = "unmatched_subexpression_close";
   if (bre) {
-    const node = namedNode(nodeTypes, closer, displayPath);
-    assert.deepEqual(node.children, {
+    assert.deepEqual(namedNode(nodeTypes, closer, displayPath).children, {
       multiple: false,
       required: false,
-      types: [{ type: "escape_introducer", named: true }],
-    });
-    assert.deepEqual(node.fields.argument, {
-      multiple: true,
-      required: false,
-      types: [{ type: "escape_argument", named: true }],
+      types: [{ type: "sed_character_escape", named: true }],
     });
   } else {
     namedNode(nodeTypes, "leading_duplication_symbol", displayPath);
@@ -353,6 +451,21 @@ function checkSourceChildren(nodeTypes, grammar, displayPath) {
       `${displayPath}: ${reason} must own one ${child} source child`,
     );
   }
+  assert.deepEqual(
+    nodeTypes
+      .filter(({ children }) =>
+        children?.types.some(({ type }) => type === "escape_introducer"),
+      )
+      .map(({ type }) => type)
+      .sort(),
+    [
+      "replacement_escape",
+      "sed_character_escape",
+      "text_escape",
+      "translation_escape",
+    ],
+    `${displayPath}: only escape nodes own an escape introducer`,
+  );
 }
 
 function checkBracketTerms(nodeTypes, displayPath) {
@@ -1122,23 +1235,60 @@ for (const grammar of grammars) {
   });
 }
 
-test("UTF-16 buffer boundaries preserve the source text of each leaf", () => {
+test("a UTF-16 buffer boundary inside a character preserves the original leaf boundaries", () => {
+  const range = (node) => `${node.type} [${node.startIndex},${node.endIndex})`;
   for (const language of [posix_sed, posix_sed_ere]) {
     const parser = new Parser();
     parser.setLanguage(language);
-    for (const [source, expected] of [
-      ["#a日本😀éz\n", "a日本😀éz"],
-      ["/a😀b/p\n", "😀"],
+    for (const { source, leaf, issues = [] } of [
+      { source: "#a日本😀éz\n", leaf: "comment_text [1,8)" },
+      { source: "/a😀b/p\n", leaf: "ordinary_character [2,4)" },
+      { source: "/[😀-z]/p\n", leaf: "collating_element_single [2,4)" },
+      { source: "/[[.a😀b.]]/p\n", leaf: "collating_element_multi [4,8)" },
+      { source: "s/\\c😀/x/\n", leaf: "escape_argument [4,6)" },
+      { source: "s😀a😀b😀\n", leaf: "delimiter [1,3)" },
+      { source: "s/a/b😀c/\n", leaf: "replacement_literal [4,8)" },
+      { source: "s/a/\\😀/\n", leaf: "replacement_escape [4,7)" },
+      { source: "y/a😀/bc/\n", leaf: "translation_literal [2,5)" },
+      { source: "a\\\nx😀\\", leaf: "text_literal [3,6)" },
+      { source: ":a😀b\n", leaf: "label_literal [1,5)" },
+      { source: "r a😀b\n", leaf: "file_literal [2,6)" },
+      {
+        source: "s/a/b/😀\n",
+        leaf: "invalid_substitution_flag [6,8)",
+        issues: ["invalid_substitution_flag [6,8)"],
+      },
+      {
+        source: "1, 😀p\n",
+        leaf: "unknown_function [3,5)",
+        issues: [
+          "omitted_address [2,2)",
+          "unknown_function [3,5)",
+          "unexpected_command_text [5,6)",
+        ],
+      },
+      {
+        source: "p 😀;p\n",
+        leaf: "unexpected_command_text [1,4)",
+        issues: ["unexpected_command_text [1,4)"],
+      },
     ]) {
       const index = source.search(/[\ud800-\udbff]/);
-      for (let bufferSize = 2; bufferSize <= index + 2; bufferSize++) {
+      for (const bufferSize of [2, 3, index + 2]) {
+        const context = `${source} with bufferSize ${bufferSize}`;
         const root = parser.parse(source, null, { bufferSize }).rootNode;
-        assert.equal(root.hasError, false, source);
-        assert.equal(root.descendantForIndex(index).text, expected, source);
+        assert.equal(root.hasError, false, context);
         assert.equal(
-          root.descendantsOfType("invalid_syntax").length,
-          0,
-          source,
+          range(root.namedDescendantForIndex(index, index + 2)),
+          leaf,
+          context,
+        );
+        assert.deepEqual(
+          root
+            .descendantsOfType("syntax_issue")
+            .map((issue) => range(issue.child(0)?.child(0))),
+          issues,
+          context,
         );
       }
     }

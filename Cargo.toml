@@ -10,15 +10,15 @@ build = "bindings/rust/build.rs"
 links = "tree-sitter-posix-sed"
 include = [
   "/LICENSE",
-  "/PARSING_POLICY.md",
   "/README.md",
   "/bindings/rust/*.rs",
   "/common/*.h",
+  "/posix_sed_ere/queries/*.scm",
   "/posix_sed_ere/src/*.c",
   "/posix_sed_ere/src/*.h",
   "/posix_sed_ere/src/node-types.json",
   "/posix_sed_ere/src/tree_sitter/*.h",
-  "/queries/*/*.scm",
+  "/queries/*.scm",
   "/src/*.c",
   "/src/*.h",
   "/src/node-types.json",

@@ -246,6 +246,13 @@ const reuseCases = [
     insert: "s/a/b/\n",
   },
   {
+    name: "a substitute command inserted between addressed commands",
+    line: "1d\n1,2p\n$!N\n/a/,/b/p\n",
+    leadingLines: leadingCommandCount,
+    remove: "",
+    insert: "s/a/b/\n",
+  },
+  {
     name: "a substitute command deleted between print commands",
     leadingLines: leadingCommandCount,
     remove: "s/a/b/\n",
@@ -268,11 +275,12 @@ const reuseCases = [
 for (const grammar of grammars) {
   for (const testCase of reuseCases) {
     test(`${grammar.name}: ${testCase.name} re-lexes no following command`, () => {
-      const leading = printLine.repeat(testCase.leadingLines);
+      const { line = printLine } = testCase;
+      const leading = line.repeat(testCase.leadingLines);
       const counts = followingLineCounts.map((lines) =>
         relexedTokens(
           grammar.scope,
-          leading + testCase.remove + printLine.repeat(lines),
+          leading + testCase.remove + line.repeat(lines),
           [
             {
               byte: leading.length,

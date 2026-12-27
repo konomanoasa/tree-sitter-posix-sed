@@ -4581,6 +4581,386 @@ Regular expressions distinguish characters boundaries classes and numeric escape
     (command_separator)))
 
 ==================
+An encoded backslash keeps its escape inside a class or boundary (BRE)
+:language(posix_sed)
+:cst
+==================
+/\x5cw\d092b/p
+---
+
+0:0  - 0:14   script
+0:0  - 0:14     command_list
+0:0  - 0:14       editing_command
+0:0  - 0:13         addresses: address_clause
+0:0  - 0:13           first: address
+0:0  - 0:13             context_address
+0:0  - 0:1                opening: delimiter `/`
+0:1  - 0:12               expression: basic_reg_exp
+0:1  - 0:12                 bre_branch
+0:1  - 0:6                    bre_expression
+0:1  - 0:6                      simple_bre
+0:1  - 0:6                        operand: nondupl_bre
+0:1  - 0:6                          one_char_or_coll_elem_bre
+0:1  - 0:6                            sed_character_class
+0:1  - 0:6                              escape: sed_character_escape
+0:1  - 0:3                                escape_introducer `\\x`
+0:3  - 0:5                                argument: escape_argument `5c`
+0:5  - 0:6                                argument: escape_argument `w`
+0:6  - 0:12                   bre_expression
+0:6  - 0:12                     simple_bre
+0:6  - 0:12                       operand: nondupl_bre
+0:6  - 0:12                         one_char_or_coll_elem_bre
+0:6  - 0:12                           sed_boundary_assertion
+0:6  - 0:12                             escape: sed_character_escape
+0:6  - 0:8                                escape_introducer `\\d`
+0:8  - 0:11                               argument: escape_argument `092`
+0:11 - 0:12                               argument: escape_argument `b`
+0:12 - 0:13               closing: delimiter `/`
+0:13 - 0:14         function: function
+0:13 - 0:14           print_function
+0:13 - 0:14             verb: function_verb `p`
+
+==================
+An encoded backslash keeps its escape inside a class or boundary (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+/\x5cw\d092b/p
+---
+
+0:0  - 0:14   script
+0:0  - 0:14     command_list
+0:0  - 0:14       editing_command
+0:0  - 0:13         addresses: address_clause
+0:0  - 0:13           first: address
+0:0  - 0:13             context_address
+0:0  - 0:1                opening: delimiter `/`
+0:1  - 0:12               expression: extended_reg_exp
+0:1  - 0:12                 ere_branch
+0:1  - 0:6                    ere_expression
+0:1  - 0:6                      operand: one_char_or_coll_elem_ere
+0:1  - 0:6                        sed_character_class
+0:1  - 0:6                          escape: sed_character_escape
+0:1  - 0:3                            escape_introducer `\\x`
+0:3  - 0:5                            argument: escape_argument `5c`
+0:5  - 0:6                            argument: escape_argument `w`
+0:6  - 0:12                   ere_expression
+0:6  - 0:12                     operand: one_char_or_coll_elem_ere
+0:6  - 0:12                       sed_boundary_assertion
+0:6  - 0:12                         escape: sed_character_escape
+0:6  - 0:8                            escape_introducer `\\d`
+0:8  - 0:11                           argument: escape_argument `092`
+0:11 - 0:12                           argument: escape_argument `b`
+0:12 - 0:13               closing: delimiter `/`
+0:13 - 0:14         function: function
+0:13 - 0:14           print_function
+0:13 - 0:14             verb: function_verb `p`
+
+==================
+An encoded backslash keeps its escape inside an issue (BRE)
+:language(posix_sed)
+:cst
+==================
+/\x5c)\x5c/p
+---
+
+0:0  - 0:12   script
+0:0  - 0:12     command_list
+0:0  - 0:12       editing_command
+0:0  - 0:11         addresses: address_clause
+0:0  - 0:11           first: address
+0:0  - 0:11             context_address
+0:0  - 0:1                opening: delimiter `/`
+0:1  - 0:10               expression: basic_reg_exp
+0:1  - 0:10                 bre_branch
+0:1  - 0:6                    bre_expression
+0:1  - 0:6                      simple_bre
+0:1  - 0:6                        operand: nondupl_bre
+0:1  - 0:6                          issue: syntax_issue
+0:1  - 0:6                            undefined_syntax
+0:1  - 0:6                              unmatched_subexpression_close
+0:1  - 0:6                                sed_character_escape
+0:1  - 0:3                                  escape_introducer `\\x`
+0:3  - 0:5                                  argument: escape_argument `5c`
+0:5  - 0:6                                  argument: escape_argument `)`
+0:6  - 0:10                   bre_expression
+0:6  - 0:10                     simple_bre
+0:6  - 0:10                       operand: nondupl_bre
+0:6  - 0:10                         one_char_or_coll_elem_bre
+0:6  - 0:10                           issue: syntax_issue
+0:6  - 0:10                             undefined_syntax
+0:6  - 0:10                               trailing_regular_expression_backslash
+0:6  - 0:10                                 sed_character_escape
+0:6  - 0:8                                    escape_introducer `\\x`
+0:8  - 0:10                                   argument: escape_argument `5c`
+0:10 - 0:11               closing: delimiter `/`
+0:11 - 0:12         function: function
+0:11 - 0:12           print_function
+0:11 - 0:12             verb: function_verb `p`
+
+==================
+An encoded backslash keeps its escape inside an issue (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+/\x5c/p
+---
+
+0:0 - 0:7   script
+0:0 - 0:7     command_list
+0:0 - 0:7       editing_command
+0:0 - 0:6         addresses: address_clause
+0:0 - 0:6           first: address
+0:0 - 0:6             context_address
+0:0 - 0:1               opening: delimiter `/`
+0:1 - 0:5               expression: extended_reg_exp
+0:1 - 0:5                 ere_branch
+0:1 - 0:5                   ere_expression
+0:1 - 0:5                     operand: one_char_or_coll_elem_ere
+0:1 - 0:5                       issue: syntax_issue
+0:1 - 0:5                         undefined_syntax
+0:1 - 0:5                           trailing_regular_expression_backslash
+0:1 - 0:5                             sed_character_escape
+0:1 - 0:3                               escape_introducer `\\x`
+0:3 - 0:5                               argument: escape_argument `5c`
+0:5 - 0:6               closing: delimiter `/`
+0:6 - 0:7         function: function
+0:6 - 0:7           print_function
+0:6 - 0:7             verb: function_verb `p`
+
+==================
+A backslash split from its pair precedes an escape (BRE)
+:language(posix_sed)
+:cst
+==================
+\5\o134\\\5\o134\\\x31\o134\\\a5p
+---
+
+0:0  - 0:33   script
+0:0  - 0:33     command_list
+0:0  - 0:33       editing_command
+0:0  - 0:32         addresses: address_clause
+0:0  - 0:32           first: address
+0:0  - 0:32             context_address
+0:0  - 0:1                escape: address_escape `\\`
+0:1  - 0:2                opening: delimiter `5`
+0:2  - 0:31               expression: basic_reg_exp
+0:2  - 0:31                 bre_branch
+0:2  - 0:8                    bre_expression
+0:2  - 0:8                      simple_bre
+0:2  - 0:8                        operand: nondupl_bre
+0:2  - 0:8                          one_char_or_coll_elem_bre
+0:2  - 0:8                            sed_character_escape
+0:2  - 0:4                              escape_introducer `\\o`
+0:4  - 0:7                              argument: escape_argument `134`
+0:7  - 0:8                              argument: escape_argument `\\`
+0:8  - 0:11                   bre_expression
+0:8  - 0:11                     simple_bre
+0:8  - 0:11                       operand: nondupl_bre
+0:8  - 0:11                         backreference
+0:8  - 0:9                            "\\"
+0:9  - 0:11                           group: escaped_delimiter `\\5`
+0:11 - 0:17                   bre_expression
+0:11 - 0:17                     simple_bre
+0:11 - 0:17                       operand: nondupl_bre
+0:11 - 0:17                         one_char_or_coll_elem_bre
+0:11 - 0:17                           sed_character_escape
+0:11 - 0:13                             escape_introducer `\\o`
+0:13 - 0:16                             argument: escape_argument `134`
+0:16 - 0:17                             argument: escape_argument `\\`
+0:17 - 0:22                   bre_expression
+0:17 - 0:22                     simple_bre
+0:17 - 0:22                       operand: nondupl_bre
+0:17 - 0:22                         backreference
+0:17 - 0:18                           "\\"
+0:18 - 0:22                           group: sed_character_escape
+0:18 - 0:20                             escape_introducer `\\x`
+0:20 - 0:22                             argument: escape_argument `31`
+0:22 - 0:28                   bre_expression
+0:22 - 0:28                     simple_bre
+0:22 - 0:28                       operand: nondupl_bre
+0:22 - 0:28                         one_char_or_coll_elem_bre
+0:22 - 0:28                           sed_character_escape
+0:22 - 0:24                             escape_introducer `\\o`
+0:24 - 0:27                             argument: escape_argument `134`
+0:27 - 0:28                             argument: escape_argument `\\`
+0:28 - 0:31                   bre_expression
+0:28 - 0:31                     simple_bre
+0:28 - 0:31                       operand: nondupl_bre
+0:28 - 0:31                         one_char_or_coll_elem_bre
+0:28 - 0:31                           sed_character_escape
+0:28 - 0:29                             escape_introducer `\\`
+0:29 - 0:31                             argument: escape_argument `\\a`
+0:31 - 0:32               closing: delimiter `5`
+0:32 - 0:33         function: function
+0:32 - 0:33           print_function
+0:32 - 0:33             verb: function_verb `p`
+
+==================
+A backslash split from its pair precedes an escape (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+\5\o134\\\5\o134\\\x31\o134\\\a5p
+---
+
+0:0  - 0:33   script
+0:0  - 0:33     command_list
+0:0  - 0:33       editing_command
+0:0  - 0:32         addresses: address_clause
+0:0  - 0:32           first: address
+0:0  - 0:32             context_address
+0:0  - 0:1                escape: address_escape `\\`
+0:1  - 0:2                opening: delimiter `5`
+0:2  - 0:31               expression: extended_reg_exp
+0:2  - 0:31                 ere_branch
+0:2  - 0:8                    ere_expression
+0:2  - 0:8                      operand: one_char_or_coll_elem_ere
+0:2  - 0:8                        sed_character_escape
+0:2  - 0:4                          escape_introducer `\\o`
+0:4  - 0:7                          argument: escape_argument `134`
+0:7  - 0:8                          argument: escape_argument `\\`
+0:8  - 0:11                   ere_expression
+0:8  - 0:11                     operand: one_char_or_coll_elem_ere
+0:8  - 0:11                       backreference
+0:8  - 0:9                          "\\"
+0:9  - 0:11                         group: escaped_delimiter `\\5`
+0:11 - 0:17                   ere_expression
+0:11 - 0:17                     operand: one_char_or_coll_elem_ere
+0:11 - 0:17                       sed_character_escape
+0:11 - 0:13                         escape_introducer `\\o`
+0:13 - 0:16                         argument: escape_argument `134`
+0:16 - 0:17                         argument: escape_argument `\\`
+0:17 - 0:22                   ere_expression
+0:17 - 0:22                     operand: one_char_or_coll_elem_ere
+0:17 - 0:22                       backreference
+0:17 - 0:18                         "\\"
+0:18 - 0:22                         group: sed_character_escape
+0:18 - 0:20                           escape_introducer `\\x`
+0:20 - 0:22                           argument: escape_argument `31`
+0:22 - 0:28                   ere_expression
+0:22 - 0:28                     operand: one_char_or_coll_elem_ere
+0:22 - 0:28                       sed_character_escape
+0:22 - 0:24                         escape_introducer `\\o`
+0:24 - 0:27                         argument: escape_argument `134`
+0:27 - 0:28                         argument: escape_argument `\\`
+0:28 - 0:31                   ere_expression
+0:28 - 0:31                     operand: one_char_or_coll_elem_ere
+0:28 - 0:31                       sed_character_escape
+0:28 - 0:29                         escape_introducer `\\`
+0:29 - 0:31                         argument: escape_argument `\\a`
+0:31 - 0:32               closing: delimiter `5`
+0:32 - 0:33         function: function
+0:32 - 0:33           print_function
+0:32 - 0:33             verb: function_verb `p`
+
+==================
+A split backslash and an escaped delimiter form an operator (BRE)
+:language(posix_sed)
+:cst
+==================
+\|a\c\\\\|b\x5c\\\|c|p
+---
+
+0:0  - 0:22   script
+0:0  - 0:22     command_list
+0:0  - 0:22       editing_command
+0:0  - 0:21         addresses: address_clause
+0:0  - 0:21           first: address
+0:0  - 0:21             context_address
+0:0  - 0:1                escape: address_escape `\\`
+0:1  - 0:2                opening: delimiter `|`
+0:2  - 0:20               expression: basic_reg_exp
+0:2  - 0:7                  bre_branch
+0:2  - 0:3                    bre_expression
+0:2  - 0:3                      simple_bre
+0:2  - 0:3                        operand: nondupl_bre
+0:2  - 0:3                          one_char_or_coll_elem_bre
+0:2  - 0:3                            ordinary_character `a`
+0:3  - 0:7                    bre_expression
+0:3  - 0:7                      simple_bre
+0:3  - 0:7                        operand: nondupl_bre
+0:3  - 0:7                          one_char_or_coll_elem_bre
+0:3  - 0:7                            sed_character_escape
+0:3  - 0:5                              escape_introducer `\\c`
+0:5  - 0:7                              argument: escape_argument `\\\\`
+0:7  - 0:10                 escaped_delimiter `\\\\|`
+0:10 - 0:16                 bre_branch
+0:10 - 0:11                   bre_expression
+0:10 - 0:11                     simple_bre
+0:10 - 0:11                       operand: nondupl_bre
+0:10 - 0:11                         one_char_or_coll_elem_bre
+0:10 - 0:11                           ordinary_character `b`
+0:11 - 0:16                   bre_expression
+0:11 - 0:16                     simple_bre
+0:11 - 0:16                       operand: nondupl_bre
+0:11 - 0:16                         one_char_or_coll_elem_bre
+0:11 - 0:16                           sed_character_escape
+0:11 - 0:13                             escape_introducer `\\x`
+0:13 - 0:15                             argument: escape_argument `5c`
+0:15 - 0:16                             argument: escape_argument `\\`
+0:16 - 0:19                 escaped_delimiter `\\\\|`
+0:19 - 0:20                 bre_branch
+0:19 - 0:20                   bre_expression
+0:19 - 0:20                     simple_bre
+0:19 - 0:20                       operand: nondupl_bre
+0:19 - 0:20                         one_char_or_coll_elem_bre
+0:19 - 0:20                           ordinary_character `c`
+0:20 - 0:21               closing: delimiter `|`
+0:21 - 0:22         function: function
+0:21 - 0:22           print_function
+0:21 - 0:22             verb: function_verb `p`
+
+==================
+A split backslash and an escaped delimiter form a quoted character (ERE)
+:language(posix_sed_ere)
+:cst
+==================
+\|a\c\\\\|b\x5c\\\|c|p
+---
+
+0:0  - 0:22   script
+0:0  - 0:22     command_list
+0:0  - 0:22       editing_command
+0:0  - 0:21         addresses: address_clause
+0:0  - 0:21           first: address
+0:0  - 0:21             context_address
+0:0  - 0:1                escape: address_escape `\\`
+0:1  - 0:2                opening: delimiter `|`
+0:2  - 0:20               expression: extended_reg_exp
+0:2  - 0:20                 ere_branch
+0:2  - 0:3                    ere_expression
+0:2  - 0:3                      operand: one_char_or_coll_elem_ere
+0:2  - 0:3                        ordinary_character `a`
+0:3  - 0:7                    ere_expression
+0:3  - 0:7                      operand: one_char_or_coll_elem_ere
+0:3  - 0:7                        sed_character_escape
+0:3  - 0:5                          escape_introducer `\\c`
+0:5  - 0:7                          argument: escape_argument `\\\\`
+0:7  - 0:10                   ere_expression
+0:7  - 0:10                     operand: one_char_or_coll_elem_ere
+0:7  - 0:10                       quoted_character `\\\\|`
+0:10 - 0:11                   ere_expression
+0:10 - 0:11                     operand: one_char_or_coll_elem_ere
+0:10 - 0:11                       ordinary_character `b`
+0:11 - 0:16                   ere_expression
+0:11 - 0:16                     operand: one_char_or_coll_elem_ere
+0:11 - 0:16                       sed_character_escape
+0:11 - 0:13                         escape_introducer `\\x`
+0:13 - 0:15                         argument: escape_argument `5c`
+0:15 - 0:16                         argument: escape_argument `\\`
+0:16 - 0:19                   ere_expression
+0:16 - 0:19                     operand: one_char_or_coll_elem_ere
+0:16 - 0:19                       quoted_character `\\\\|`
+0:19 - 0:20                   ere_expression
+0:19 - 0:20                     operand: one_char_or_coll_elem_ere
+0:19 - 0:20                       ordinary_character `c`
+0:20 - 0:21               closing: delimiter `|`
+0:21 - 0:22         function: function
+0:21 - 0:22           print_function
+0:21 - 0:22             verb: function_verb `p`
+
+==================
 An adjacent escaped star retains its duplication structure (BRE)
 :language(posix_sed)
 ==================

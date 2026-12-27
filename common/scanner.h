@@ -40,6 +40,8 @@ enum RegexPosition {
   REGEX_AFTER_ANCHOR,
   REGEX_AFTER_NONINITIAL_BOUNDARY,
 #endif
+  REGEX_IN_INTERVAL,
+  REGEX_AFTER_INTERVAL_SEPARATOR,
   REGEX_AFTER_DUPLICATION_SYMBOL,
 };
 
@@ -84,7 +86,6 @@ typedef struct {
   bool text_raw;
   bool text_at_eof;
   RegexSource regex_source;
-  bool regex_in_interval;
   enum RegexBracketTermState regex_bracket_term_state;
   bool regex_bracket_term_has_content;
   enum RegexBracketPendingElement regex_bracket_pending_element;
@@ -98,11 +99,10 @@ enum { SCANNER_SERIALIZED_STATE_SIZE = 18 };
 
 enum {
   SERIALIZED_TEXT_HAS_CONTENT_FLAG = 1 << 0,
-  SERIALIZED_IN_INTERVAL_FLAG = 1 << 1,
-  SERIALIZED_BRACKET_TERM_HAS_CONTENT_FLAG = 1 << 2,
-  SERIALIZED_TEXT_RAW_FLAG = 1 << 3,
-  SERIALIZED_TEXT_AT_EOF_FLAG = 1 << 4,
-  SERIALIZED_SPLIT_ESCAPE_FLAG = 1 << 5,
+  SERIALIZED_BRACKET_TERM_HAS_CONTENT_FLAG = 1 << 1,
+  SERIALIZED_TEXT_RAW_FLAG = 1 << 2,
+  SERIALIZED_TEXT_AT_EOF_FLAG = 1 << 3,
+  SERIALIZED_SPLIT_ESCAPE_FLAG = 1 << 4,
 };
 
 enum {
@@ -155,7 +155,6 @@ static inline unsigned sed_scanner_serialize(void *payload, char *buffer) {
     (state->text_line_has_content ? SERIALIZED_TEXT_HAS_CONTENT_FLAG : 0) |
     (state->text_raw ? SERIALIZED_TEXT_RAW_FLAG : 0) |
     (state->text_at_eof ? SERIALIZED_TEXT_AT_EOF_FLAG : 0) |
-    (state->regex_in_interval ? SERIALIZED_IN_INTERVAL_FLAG : 0) |
     (state->regex_bracket_term_has_content
         ? SERIALIZED_BRACKET_TERM_HAS_CONTENT_FLAG
         : 0) |
@@ -206,7 +205,6 @@ sed_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
         .escaped = (source & SERIALIZED_SOURCE_ESCAPED_FLAG) != 0,
         .control = (source & SERIALIZED_SOURCE_CONTROL_FLAG) != 0,
         .split = (flags & SERIALIZED_SPLIT_ESCAPE_FLAG) != 0},
-    .regex_in_interval = (flags & SERIALIZED_IN_INTERVAL_FLAG) != 0,
     .regex_bracket_term_has_content =
       (flags & SERIALIZED_BRACKET_TERM_HAS_CONTENT_FLAG) != 0,
     .delimiter = (int32_t)deserialize_uint32(buffer, 4),
@@ -227,12 +225,49 @@ static inline bool source_character_is_decoded(int32_t character) {
     !(code_point >= UINT32_C(0xd800) && code_point <= UINT32_C(0xdfff));
 }
 
-static inline bool source_character_is_valid(int32_t character) {
-  return character != 0 && source_character_is_decoded(character);
-}
+typedef struct {
+  TSLexer lexer;
+  TSLexer *source;
+  ScannerState *state;
+  RegexSource marked;
+  bool pending;
+  bool keep_end;
+  unsigned consumed;
+  unsigned prefix;
+  unsigned suffix_start;
+} SourceLexer;
 
 static inline void advance(TSLexer *lexer) {
   lexer->advance(lexer, false);
+}
+
+static inline bool is_high_surrogate(int32_t character) {
+  return character >= 0xd800 && character <= 0xdbff;
+}
+
+static inline bool is_low_surrogate(int32_t character) {
+  return character >= 0xdc00 && character <= 0xdfff;
+}
+
+static inline int32_t peek(TSLexer *lexer) {
+  SourceLexer *input = (SourceLexer *)lexer;
+  if (!input->pending) {
+    if (!input->keep_end) lexer->mark_end(lexer);
+    advance(input->source);
+    input->pending = true;
+  }
+  return input->source->lookahead;
+}
+
+static inline bool at_decoded_character(TSLexer *lexer) {
+  const int32_t high = lexer->lookahead;
+  if (is_high_surrogate(high) && is_low_surrogate(peek(lexer))) {
+    SourceLexer *input = (SourceLexer *)lexer;
+    input->pending = false;
+    lexer->lookahead =
+      0x10000 + ((high - 0xd800) << 10) + input->source->lookahead - 0xdc00;
+  }
+  return source_character_is_decoded(lexer->lookahead);
 }
 
 static inline void consume(TSLexer *lexer) {
@@ -263,13 +298,20 @@ static inline bool at_line_end(const TSLexer *lexer) {
   return lexer->eof(lexer) || lexer->lookahead == '\n';
 }
 
-static inline bool at_invalid_character(const TSLexer *lexer) {
-  return !source_character_is_valid(lexer->lookahead) && !lexer->eof(lexer);
+static inline bool at_invalid_character(TSLexer *lexer) {
+  return (!at_decoded_character(lexer) || lexer->lookahead == 0) &&
+    !lexer->eof(lexer);
 }
 
-static inline bool at_line_character(const TSLexer *lexer) {
-  return source_character_is_valid(lexer->lookahead) &&
+static inline bool at_line_character(TSLexer *lexer) {
+  return at_decoded_character(lexer) &&
+    lexer->lookahead != 0 &&
     lexer->lookahead != '\n';
+}
+
+static inline bool at_delimiter(TSLexer *lexer, const ScannerState *state) {
+  at_decoded_character(lexer);
+  return lexer->lookahead == state->delimiter;
 }
 
 static inline bool delimiter_active(const ScannerState *state) {
@@ -279,55 +321,43 @@ static inline bool delimiter_active(const ScannerState *state) {
 }
 
 static inline bool
-at_closing_delimiter(const TSLexer *lexer, const ScannerState *state) {
-  return lexer->lookahead == state->delimiter && delimiter_active(state);
+at_closing_delimiter(TSLexer *lexer, const ScannerState *state) {
+  return delimiter_active(state) && at_delimiter(lexer, state);
 }
 
-static inline bool
-at_operand_end(const TSLexer *lexer, const ScannerState *state) {
+static inline bool at_operand_end(TSLexer *lexer, const ScannerState *state) {
   return at_line_end(lexer) || at_closing_delimiter(lexer, state);
 }
 
 static inline bool
-at_operand_character(const TSLexer *lexer, const ScannerState *state) {
+at_operand_character(TSLexer *lexer, const ScannerState *state) {
   return at_line_character(lexer) && !at_closing_delimiter(lexer, state);
 }
 
 static inline bool
-at_escaped_delimiter(const TSLexer *lexer, const ScannerState *state) {
-  return lexer->lookahead == state->delimiter && state->regex_source.escaped;
+at_escaped_delimiter(TSLexer *lexer, const ScannerState *state) {
+  return state->regex_source.escaped && at_delimiter(lexer, state);
 }
 
 static inline bool
-emit_symbol(const bool *valid_symbols, TSSymbol candidate, TSSymbol *symbol) {
-  if (!valid_symbols[candidate]) {
-    return false;
-  }
-
-  *symbol = candidate;
+emit_symbol(TSLexer *lexer, const bool *valid_symbols, TSSymbol candidate) {
+  if (!valid_symbols[candidate]) return false;
+  lexer->result_symbol = candidate;
   return true;
 }
 
-static inline bool end_token_as(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol candidate,
-  TSSymbol *symbol
-) {
-  if (!emit_symbol(valid_symbols, candidate, symbol)) {
+static inline bool
+end_token_as(TSLexer *lexer, const bool *valid_symbols, TSSymbol candidate) {
+  if (!emit_symbol(lexer, valid_symbols, candidate)) {
     return false;
   }
   lexer->mark_end(lexer);
   return true;
 }
 
-static inline bool consume_as(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol candidate,
-  TSSymbol *symbol
-) {
-  if (!emit_symbol(valid_symbols, candidate, symbol)) {
+static inline bool
+consume_as(TSLexer *lexer, const bool *valid_symbols, TSSymbol candidate) {
+  if (!emit_symbol(lexer, valid_symbols, candidate)) {
     return false;
   }
   consume(lexer);
@@ -337,56 +367,33 @@ static inline bool consume_as(
 static inline bool consume_run_as(
   TSLexer *lexer,
   const bool *valid_symbols,
-  bool (*accepts)(const TSLexer *lexer),
-  TSSymbol candidate,
-  TSSymbol *symbol
+  bool (*accepts)(TSLexer *lexer),
+  TSSymbol candidate
 ) {
-  if (!emit_symbol(valid_symbols, candidate, symbol)) return false;
-  bool content = false;
-  for (;;) {
-    if (accepts(lexer)) {
-      advance(lexer);
-    } else if (
-      accepts == at_line_character &&
-      lexer->lookahead >= 0xd800 &&
-      lexer->lookahead <= 0xdbff
-    ) {
-      if (content) lexer->mark_end(lexer);
-      advance(lexer);
-      if (lexer->lookahead < 0xdc00 || lexer->lookahead > 0xdfff) {
-        if (content) return true;
-        lexer->mark_end(lexer);
-        return emit_symbol(valid_symbols, INVALID_CHARACTER, symbol);
-      }
-      advance(lexer);
-    } else break;
-    content = true;
-  }
-  if (content) lexer->mark_end(lexer);
-  return content;
+  if (!valid_symbols[candidate] || !accepts(lexer)) return false;
+  do {
+    advance(lexer);
+  } while (accepts(lexer));
+  return end_token_as(lexer, valid_symbols, candidate);
 }
 
-static inline bool consume_invalid_character(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol *symbol
-) {
+static inline bool
+consume_invalid_character(TSLexer *lexer, const bool *valid_symbols) {
   const bool nul = lexer->lookahead == 0;
   TSSymbol candidate = INVALID_CHARACTER;
   if (nul) {
-    candidate = valid_symbols[SINGLE_NUL_CHARACTER] ? SINGLE_NUL_CHARACTER
-                                                    : NUL_CHARACTER;
+    candidate =
+      valid_symbols[SINGLE_CHARACTER] ? SINGLE_CHARACTER : NUL_CHARACTER;
   }
-  if (!emit_symbol(valid_symbols, candidate, symbol)) {
+  if (!emit_symbol(lexer, valid_symbols, candidate)) {
     return false;
   }
   do {
     advance(lexer);
   } while (
-    candidate != SINGLE_NUL_CHARACTER &&
+    candidate != SINGLE_CHARACTER &&
     !lexer->eof(lexer) &&
-    (nul ? lexer->lookahead == 0
-         : !source_character_is_decoded(lexer->lookahead))
+    (nul ? lexer->lookahead == 0 : !at_decoded_character(lexer))
   );
   lexer->mark_end(lexer);
   return true;
@@ -429,31 +436,24 @@ static const struct {
 static inline bool scan_closing_delimiter(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const enum ScannerMode mode = state->mode;
   const enum ScannerMode next_mode = delimited_modes[mode].next_mode;
   enter_mode(state, next_mode, next_mode == MODE_NONE ? 0 : state->delimiter);
-  return consume_as(
-    lexer,
-    valid_symbols,
-    delimited_modes[mode].closing,
-    symbol
-  );
+  return consume_as(lexer, valid_symbols, delimited_modes[mode].closing);
 }
 
 static inline bool end_unterminated_mode(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const TSSymbol candidate = lexer->eof(lexer)
     ? delimited_modes[state->mode].unterminated_at_end_of_source
     : delimited_modes[state->mode].unterminated_at_line_end;
   enter_mode(state, MODE_NONE, 0);
-  return emit_symbol(valid_symbols, candidate, symbol);
+  return emit_symbol(lexer, valid_symbols, candidate);
 }
 
 static inline unsigned escape_radix(int32_t letter) {
@@ -493,32 +493,15 @@ static inline int digit_value(int32_t character, unsigned radix) {
   return value < (int)radix ? value : -1;
 }
 
-typedef struct {
-  TSLexer lexer;
-  TSLexer *source;
-  ScannerState *state;
-  RegexSource marked;
-  bool pending;
-  bool preserve_start;
-  unsigned consumed;
-  unsigned prefix;
-  unsigned suffix_start;
-} SourceLexer;
-
 static inline void start_argument(TSLexer *lexer) {
   SourceLexer *input = (SourceLexer *)lexer;
-  if (input->prefix || input->consumed > 2) return;
-  if (!input->preserve_start) lexer->mark_end(lexer);
+  if (input->prefix) return;
+  if (!input->keep_end) lexer->mark_end(lexer);
   input->prefix = input->consumed;
 }
 
-static inline bool peek_delimiter(TSLexer *lexer, bool *continued) {
-  SourceLexer *input = (SourceLexer *)lexer;
-  if (!input->preserve_start) lexer->mark_end(lexer);
-  advance(input->source);
-  input->pending = true;
-  *continued = input->source->eof(input->source);
-  return input->source->lookahead == input->state->delimiter;
+static inline void start_reference_number(SourceLexer *input) {
+  if (!input->suffix_start) input->prefix = input->suffix_start = 1;
 }
 
 typedef struct {
@@ -560,7 +543,11 @@ read_numeric_escape(TSLexer *lexer, const ScannerState *state, int32_t letter) {
       digit_value(escaped ? state->delimiter : lexer->lookahead, radix);
     if (digit < 0) break;
     if (escaped) {
-      if (!peek_delimiter(lexer, &result.continued)) break;
+      if (peek(lexer) != state->delimiter) {
+        TSLexer *source = ((SourceLexer *)lexer)->source;
+        result.continued = source->eof(source);
+        break;
+      }
       advance(lexer);
     }
     value = value * radix + (unsigned)digit;
@@ -589,19 +576,20 @@ invalid_control_escape(TSLexer *lexer, const ScannerState *state) {
   };
 }
 
+static inline DecodedCharacter interrupted_escape(TSLexer *lexer) {
+  lexer->mark_end(lexer);
+  return (DecodedCharacter){.error = CHARACTER_ESCAPE_PREFIX};
+}
+
 static inline DecodedCharacter
 read_control_escape(TSLexer *lexer, const ScannerState *state) {
   const bool regex = is_regex_mode(state->mode);
-  if (lexer->lookahead == 0 && !lexer->eof(lexer)) {
-    lexer->mark_end(lexer);
-    return (DecodedCharacter){.error = ESCAPE_PREFIX};
-  }
+  if (at_invalid_character(lexer)) return interrupted_escape(lexer);
   if (at_operand_end(lexer, state)) {
     return regex ? invalid_control_escape(lexer, state)
                  : decoded_character('c');
   }
   int32_t argument = lexer->lookahead;
-  if (!source_character_is_decoded(argument)) return decoded_character(0);
   advance(lexer);
   if (argument == '\\') {
     const bool quoting =
@@ -627,9 +615,8 @@ read_control_escape(TSLexer *lexer, const ScannerState *state) {
         return invalid_control_escape(lexer, state);
       }
     } else {
-      return source_character_is_decoded(lexer->lookahead)
-        ? invalid_control_escape(lexer, state)
-        : decoded_character(0);
+      return at_decoded_character(lexer) ? invalid_control_escape(lexer, state)
+                                         : interrupted_escape(lexer);
     }
   }
   if (argument >= 'a' && argument <= 'z') argument -= 'a' - 'A';
@@ -756,8 +743,7 @@ static inline void track_regex_source(ScannerState *state, int32_t character) {
 static inline bool scan_regex_bracket_opener(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   advance(lexer);
   const enum RegexBracketTermState term = at_closing_delimiter(lexer, state)
@@ -765,28 +751,23 @@ static inline bool scan_regex_bracket_opener(
     : bracket_term_for_marker(lexer->lookahead);
   if (
     (term == REGEX_BRACKET_TERM_COLON || term == REGEX_BRACKET_TERM_EQUAL) &&
-    emit_symbol(valid_symbols, NONPORTABLE_RANGE_END_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, NONPORTABLE_RANGE_END_MARKER)
   ) {
     return true;
   }
 
   record_bracket_element(state, '[');
   if (term == REGEX_BRACKET_TERM_NONE) {
-    return end_token_as(lexer, valid_symbols, REGEX_BRACKET_LITERAL, symbol);
+    return end_token_as(lexer, valid_symbols, REGEX_BRACKET_LITERAL);
   }
   state->regex_bracket_element_count = 0;
   state->regex_bracket_term_state = term;
   track_regex_source(state, lexer->lookahead);
-  return end_token_as(
-    lexer,
-    valid_symbols,
-    bracket_terms[term].opening,
-    symbol
-  );
+  return end_token_as(lexer, valid_symbols, bracket_terms[term].opening);
 }
 
 static inline TSSymbol regex_bracket_term_content_symbol(
-  const TSLexer *lexer,
+  TSLexer *lexer,
   const ScannerState *state,
   unsigned length,
   int32_t first
@@ -805,8 +786,7 @@ static inline TSSymbol regex_bracket_term_content_symbol(
 static inline bool emit_regex_bracket_term_close(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const TSSymbol closing =
     bracket_terms[state->regex_bracket_term_state].closing;
@@ -814,21 +794,20 @@ static inline bool emit_regex_bracket_term_close(
     track_regex_source(state, ']');
     end_bracket_term(state);
   }
-  return end_token_as(lexer, valid_symbols, closing, symbol);
+  return end_token_as(lexer, valid_symbols, closing);
 }
 
 static inline bool scan_regex_bracket_term_content(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const bool has_content = state->regex_bracket_term_has_content;
   const bool is_class =
     state->regex_bracket_term_state == REGEX_BRACKET_TERM_COLON;
   if (at_invalid_character(lexer)) {
     state->regex_bracket_term_has_content = true;
-    return consume_invalid_character(lexer, valid_symbols, symbol);
+    return consume_invalid_character(lexer, valid_symbols);
   }
 
   int32_t first = 0;
@@ -855,11 +834,11 @@ static inline bool scan_regex_bracket_term_content(
 
   if (length == 0) {
     return emit_symbol(
+             lexer,
              valid_symbols,
-             REGEX_MISSING_BRACKET_TERM_PAYLOAD,
-             symbol
+             REGEX_MISSING_BRACKET_TERM_PAYLOAD
            ) ||
-      emit_regex_bracket_term_close(lexer, state, valid_symbols, symbol);
+      emit_regex_bracket_term_close(lexer, state, valid_symbols);
   }
   const TSSymbol class_name =
     valid_name ? REGEX_CLASS_NAME : REGEX_INVALID_CLASS_NAME;
@@ -867,97 +846,93 @@ static inline bool scan_regex_bracket_term_content(
     ? class_name
     : regex_bracket_term_content_symbol(lexer, state, length, first);
   state->regex_bracket_term_has_content = true;
-  return emit_symbol(valid_symbols, content, symbol);
+  return emit_symbol(lexer, valid_symbols, content);
 }
 
 static inline bool scan_regex_bracket_term_close(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   advance(lexer);
   return (lexer->lookahead == ']' || at_operand_end(lexer, state)) &&
-    emit_regex_bracket_term_close(lexer, state, valid_symbols, symbol);
+    emit_regex_bracket_term_close(lexer, state, valid_symbols);
 }
 
 static inline bool scan_regex_bracket_close(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   if (
     state->regex_bracket_element_count == 3 &&
     state->regex_bracket_pending_element == REGEX_BRACKET_PENDING_COLON &&
-    emit_symbol(valid_symbols, AMBIGUOUS_BRACKET_EXPRESSION_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, AMBIGUOUS_BRACKET_EXPRESSION_MARKER)
   ) {
     return true;
   }
   end_bracket_expression(state);
-  return consume_as(lexer, valid_symbols, REGEX_BRACKET_CLOSE, symbol);
+  return consume_as(lexer, valid_symbols, REGEX_BRACKET_CLOSE);
 }
 
 static inline bool scan_regex_bracket_hyphen(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const bool after_literal_hyphen =
     state->regex_bracket_pending_element == REGEX_BRACKET_PENDING_HYPHEN;
   state->regex_bracket_element_count = 0;
   state->regex_bracket_pending_element = REGEX_BRACKET_PENDING_OTHER;
   consume(lexer);
-  if (emit_symbol(valid_symbols, REGEX_BRACKET_RANGE_END_HYPHEN, symbol)) {
+  if (emit_symbol(lexer, valid_symbols, REGEX_BRACKET_RANGE_END_HYPHEN)) {
     return true;
   }
   if (lexer->lookahead == ']' || at_operand_end(lexer, state)) {
-    return emit_symbol(valid_symbols, REGEX_BRACKET_TRAILING_HYPHEN, symbol);
+    return emit_symbol(lexer, valid_symbols, REGEX_BRACKET_TRAILING_HYPHEN);
   }
   if (!after_literal_hyphen && lexer->lookahead == '-') {
     advance(lexer);
     if (lexer->lookahead == '-' && !at_operand_end(lexer, state)) {
       record_bracket_element(state, '-');
-      return emit_symbol(valid_symbols, REGEX_BRACKET_LITERAL, symbol);
+      return emit_symbol(lexer, valid_symbols, REGEX_BRACKET_LITERAL);
     }
   }
-  return emit_symbol(valid_symbols, REGEX_BRACKET_HYPHEN, symbol) ||
-    emit_symbol(valid_symbols, REGEX_SHARED_RANGE_ENDPOINT, symbol);
+  return emit_symbol(lexer, valid_symbols, REGEX_BRACKET_HYPHEN) ||
+    emit_symbol(lexer, valid_symbols, REGEX_SHARED_RANGE_ENDPOINT);
 }
 
 static inline bool scan_regex_inside_bracket(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const enum RegexBracketTermState term = state->regex_bracket_term_state;
   if (term != REGEX_BRACKET_TERM_NONE) {
     return valid_symbols[bracket_terms[term].content]
-      ? scan_regex_bracket_term_content(lexer, state, valid_symbols, symbol)
-      : scan_regex_bracket_term_close(lexer, state, valid_symbols, symbol);
+      ? scan_regex_bracket_term_content(lexer, state, valid_symbols)
+      : scan_regex_bracket_term_close(lexer, state, valid_symbols);
   }
 
   const bool in_body = state->regex_state == REGEX_BRACKET_BODY;
   if (lexer->lookahead == '[') {
-    return scan_regex_bracket_opener(lexer, state, valid_symbols, symbol);
+    return scan_regex_bracket_opener(lexer, state, valid_symbols);
   }
   if (lexer->lookahead == '^' && state->regex_state == REGEX_BRACKET_FIRST) {
     state->regex_state = REGEX_BRACKET_AFTER_CARET;
-    return consume_as(lexer, valid_symbols, REGEX_BRACKET_NEGATION, symbol);
+    return consume_as(lexer, valid_symbols, REGEX_BRACKET_NEGATION);
   }
   if (lexer->lookahead == ']' && in_body) {
-    return scan_regex_bracket_close(lexer, state, valid_symbols, symbol);
+    return scan_regex_bracket_close(lexer, state, valid_symbols);
   }
   if (lexer->lookahead == '-' && in_body) {
-    return scan_regex_bracket_hyphen(lexer, state, valid_symbols, symbol);
+    return scan_regex_bracket_hyphen(lexer, state, valid_symbols);
   }
 
   record_bracket_element(state, lexer->lookahead);
   return at_invalid_character(lexer)
-    ? consume_invalid_character(lexer, valid_symbols, symbol)
-    : consume_as(lexer, valid_symbols, REGEX_BRACKET_LITERAL, symbol);
+    ? consume_invalid_character(lexer, valid_symbols)
+    : consume_as(lexer, valid_symbols, REGEX_BRACKET_LITERAL);
 }
 
 enum RegexSpelling {
@@ -968,18 +943,13 @@ enum RegexSpelling {
 
 #define REGEX_SPELLINGS(name) \
   {REGEX_##name, REGEX_ESCAPED_##name, REGEX_ENCODED_##name}
-#if SED_REGEX_EXTENDED
-#define REGEX_OPERATOR_SPELLINGS REGEX_SPELLINGS
-#else
-#define REGEX_OPERATOR_SPELLINGS(name) \
-  {REGEX_##name, ERROR_SENTINEL, REGEX_ENCODED_##name}
-#endif
 
 static const TSSymbol regex_spellings[][3] = {
   {REGEX_LITERAL, REGEX_ESCAPED_DELIMITER, REGEX_CHARACTER_ESCAPE},
   {REGEX_BACKREFERENCE, ERROR_SENTINEL, REGEX_ENCODED_BACKREFERENCE},
-  {REGEX_QUOTED_ESCAPE, ERROR_SENTINEL, REGEX_CHARACTER_ESCAPE},
-  {REGEX_NEWLINE_ESCAPE, ERROR_SENTINEL, REGEX_CHARACTER_ESCAPE},
+  {REGEX_QUOTED_ESCAPE, REGEX_QUOTED_ESCAPE, REGEX_CHARACTER_ESCAPE},
+  {REGEX_NEWLINE_ESCAPE, REGEX_NEWLINE_ESCAPE, REGEX_CHARACTER_ESCAPE},
+  {ESCAPE_PREFIX, ERROR_SENTINEL, CHARACTER_ESCAPE_PREFIX},
   {REGEX_INVALID_INTERVAL,
     REGEX_INVALID_INTERVAL,
     REGEX_INVALID_ENCODED_INTERVAL},
@@ -990,13 +960,13 @@ static const TSSymbol regex_spellings[][3] = {
   REGEX_SPELLINGS(BRACKET_OPEN),
   REGEX_SPELLINGS(DUP_COUNT),
   REGEX_SPELLINGS(INTERVAL_SEPARATOR),
-  REGEX_OPERATOR_SPELLINGS(ONE_OR_MORE),
-  REGEX_OPERATOR_SPELLINGS(ZERO_OR_ONE),
-  REGEX_OPERATOR_SPELLINGS(ALTERNATION_OPERATOR),
-  REGEX_OPERATOR_SPELLINGS(GROUP_OPEN),
-  REGEX_OPERATOR_SPELLINGS(GROUP_CLOSE),
-  REGEX_OPERATOR_SPELLINGS(INTERVAL_OPEN),
-  REGEX_OPERATOR_SPELLINGS(INTERVAL_CLOSE),
+  REGEX_SPELLINGS(ONE_OR_MORE),
+  REGEX_SPELLINGS(ZERO_OR_ONE),
+  REGEX_SPELLINGS(ALTERNATION_OPERATOR),
+  REGEX_SPELLINGS(GROUP_OPEN),
+  REGEX_SPELLINGS(GROUP_CLOSE),
+  REGEX_SPELLINGS(INTERVAL_OPEN),
+  REGEX_SPELLINGS(INTERVAL_CLOSE),
 #if SED_REGEX_EXTENDED
   REGEX_SPELLINGS(REPETITION_MODIFIER),
 #else
@@ -1030,6 +1000,11 @@ static inline TSSymbol plain_regex_symbol(TSSymbol symbol) {
     }
   }
   return symbol;
+}
+
+static inline bool in_interval(const ScannerState *state) {
+  return state->regex_position == REGEX_IN_INTERVAL ||
+    state->regex_position == REGEX_AFTER_INTERVAL_SEPARATOR;
 }
 
 static inline bool regex_has_operand(const ScannerState *state) {
@@ -1161,16 +1136,6 @@ interval_symbol(const ScannerState *state, int32_t character, bool escaped) {
   return is_digit(character) ? REGEX_DUP_COUNT : REGEX_INVALID_INTERVAL;
 }
 
-static inline bool belongs_to_interval(
-  const ScannerState *state,
-  int32_t character,
-  bool escaped
-) {
-  const TSSymbol symbol = interval_symbol(state, character, escaped);
-  return symbol != REGEX_INVALID_INTERVAL &&
-    symbol != REGEX_MISSING_INTERVAL_CLOSE;
-}
-
 typedef struct {
   DecodedCharacter decoded;
   enum RegexSpelling spelling;
@@ -1198,13 +1163,15 @@ static inline RegexCharacter read_escaped_regex_character(
   }
   if (lexer->lookahead != '\\') return character;
 
+  const bool plain = spelling == SPELLED_PLAIN;
   advance(lexer);
   character.read = true;
   if (at_escaped_delimiter(lexer, state)) {
     character.decoded.value = lexer->lookahead;
-    character.spelling = SPELLED_CHARACTER_ESCAPE;
+    if (plain) character.spelling = SPELLED_ESCAPED_DELIMITER;
     advance(lexer);
   } else if (is_character_escape_letter(lexer->lookahead)) {
+    if (plain) ((SourceLexer *)lexer)->prefix = 1;
     character.decoded = read_character_escape(lexer, state);
     character.spelling = SPELLED_CHARACTER_ESCAPE;
   } else {
@@ -1212,6 +1179,16 @@ static inline RegexCharacter read_escaped_regex_character(
     if (at_line_end(lexer)) character.decoded.value = NO_CHARACTER;
   }
   return character;
+}
+
+// Whether the second backslash of a pair still waits for a delimiter or newline.
+static inline bool
+at_open_backslash_pair(TSLexer *lexer, const ScannerState *state) {
+  if (!in_interval(state)) return lexer->lookahead == '\n';
+  const int32_t delimiter = state->delimiter;
+  return lexer->eof(lexer) &&
+    (escape_radix(delimiter) != 0 ||
+      interval_symbol(state, delimiter, true) == REGEX_INTERVAL_CLOSE);
 }
 
 static inline RegexCharacter
@@ -1222,7 +1199,9 @@ read_regex_character(TSLexer *lexer, const ScannerState *state) {
   const bool split = state->regex_source.split;
   const bool residual =
     state->regex_source.escaped || state->regex_source.control;
+  SourceLexer *input = (SourceLexer *)lexer;
   advance(lexer);
+  if (!input->keep_end) lexer->mark_end(lexer);
   if (split) return read_escaped_regex_character(lexer, state, SPELLED_PLAIN);
 
   character.decoded.value = lexer->lookahead;
@@ -1242,14 +1221,14 @@ read_regex_character(TSLexer *lexer, const ScannerState *state) {
     advance(lexer);
     if (!at_escaped_delimiter(lexer, state)) {
       character.read = true;
-      if (lexer->lookahead == '\n' && !state->regex_in_interval) {
-        character.decoded.value = NO_CHARACTER;
-        character.split = true;
-      }
+      character.split = at_open_backslash_pair(lexer, state);
+      character.escaped = !character.split;
+      if (character.split) character.decoded.value = NO_CHARACTER;
       return character;
     }
     character.decoded.value = lexer->lookahead;
-  } else if (lexer->lookahead == 'n' && !state->regex_in_interval) {
+    character.spelling = SPELLED_ESCAPED_DELIMITER;
+  } else if (lexer->lookahead == 'n' && !in_interval(state)) {
     character.decoded.value = '\n';
     return character;
   }
@@ -1261,19 +1240,18 @@ read_regex_character(TSLexer *lexer, const ScannerState *state) {
     .read = true,
   };
   if (character.decoded.value != '\\') return character;
-  SourceLexer *input = (SourceLexer *)lexer;
   input->suffix_start = input->consumed;
   return read_escaped_regex_character(lexer, state, SPELLED_CHARACTER_ESCAPE);
 }
 
 static inline TSSymbol unpaired_backslash_symbol(
-  const TSLexer *lexer,
+  TSLexer *lexer,
   const ScannerState *state,
   RegexCharacter backslash
 ) {
   const bool at_end_of_source = lexer->eof(lexer);
   if (at_invalid_character(lexer)) return ESCAPE_PREFIX;
-  if (!state->regex_in_interval) {
+  if (!in_interval(state)) {
     return at_end_of_source ? REGEX_INCOMPLETE_ESCAPE
       : backslash.split     ? REGEX_FORBIDDEN_NEWLINE_ESCAPE
                             : REGEX_TRAILING_BACKSLASH;
@@ -1288,7 +1266,7 @@ static inline TSSymbol unpaired_backslash_symbol(
 }
 
 static inline TSSymbol regex_character_symbol(
-  const TSLexer *lexer,
+  TSLexer *lexer,
   const ScannerState *state,
   RegexCharacter character
 ) {
@@ -1297,20 +1275,28 @@ static inline TSSymbol regex_character_symbol(
   if (value == NO_CHARACTER) {
     return unpaired_backslash_symbol(lexer, state, character);
   }
-  if (state->regex_in_interval) {
+  if (in_interval(state)) {
     return interval_symbol(state, value, character.escaped);
   }
   return character.escaped ? escaped_regex_symbol(state, value)
                            : bare_regex_symbol(state, value);
 }
 
-static inline bool
-can_belong_to_interval(const ScannerState *state, RegexCharacter character) {
+static inline bool can_belong_to_interval(
+  const ScannerState *state,
+  RegexCharacter character,
+  bool separated,
+  bool closable
+) {
   for (int32_t value = ','; value <= '}'; value++) {
+    if (!escape_can_become(character.decoded, value)) continue;
+    const TSSymbol part = interval_symbol(state, value, character.escaped);
     if (
-      escape_can_become(character.decoded, value) &&
-      (belongs_to_interval(state, value, character.escaped) ||
-        (!SED_REGEX_EXTENDED && !character.escaped && value == '\\'))
+      part == REGEX_DUP_COUNT ||
+      (part == REGEX_INTERVAL_SEPARATOR && !separated) ||
+      (closable &&
+        (part == REGEX_INTERVAL_CLOSE ||
+          (!SED_REGEX_EXTENDED && !character.escaped && value == '\\')))
     ) {
       return true;
     }
@@ -1376,15 +1362,18 @@ bre_literal_interval(TSLexer *lexer, ScannerState *state) {
     state->regex_source.split = next.split;
     const TSSymbol token =
       interval_symbol(state, next.decoded.value, next.escaped);
+    const bool closable = count || comma || unknown;
     if (token == REGEX_DUP_COUNT) {
       count = true;
     } else if (token == REGEX_INTERVAL_SEPARATOR && !comma) {
       comma = true;
-    } else if (token == REGEX_INTERVAL_CLOSE && (count || comma || unknown)) {
+    } else if (token == REGEX_INTERVAL_CLOSE && closable) {
       return REGEX_CHARACTER_ESCAPE;
     } else {
-      return (next.decoded.value == NO_CHARACTER && lexer->eof(lexer)) ||
-          can_belong_to_interval(state, next)
+      const bool open_backslash =
+        next.decoded.value == NO_CHARACTER && lexer->eof(lexer);
+      return (open_backslash && (closable || !next.escaped)) ||
+          can_belong_to_interval(state, next, comma, closable)
         ? REGEX_INCOMPLETE_INTERVAL_SYNTAX
         : REGEX_INVALID_INTERVAL_SYNTAX;
     }
@@ -1413,38 +1402,45 @@ bre_dollar_symbol(TSLexer *lexer, const ScannerState *state) {
 static inline bool scan_regex_outside_bracket(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   if (at_invalid_character(lexer)) {
-    return consume_invalid_character(lexer, valid_symbols, symbol);
+    return consume_invalid_character(lexer, valid_symbols);
   }
 
   const bool raw = lexer->lookahead != '\\';
   SourceLexer *input = (SourceLexer *)lexer;
-  input->preserve_start = valid_symbols[REGEX_MISSING_INTERVAL_MINIMUM] ||
-    (valid_symbols[REGEX_NUMERIC_START] &&
-      (state->regex_in_interval || !regex_has_operand(state)));
-  const RegexCharacter character = read_regex_character(lexer, state);
+  input->keep_end = valid_symbols[REGEX_MISSING_INTERVAL_MINIMUM] ||
+    (valid_symbols[REGEX_NUMERIC_START] && !regex_has_operand(state));
+  RegexCharacter character = read_regex_character(lexer, state);
   TSSymbol candidate = regex_character_symbol(lexer, state, character);
   const TSSymbol marker = missing_regex_marker(state, character, candidate);
-  if (emit_symbol(valid_symbols, marker, symbol)) return true;
+  if (emit_symbol(lexer, valid_symbols, marker)) return true;
 
   if (
     candidate == REGEX_INVALID_INTERVAL &&
-    can_belong_to_interval(state, character)
+    can_belong_to_interval(
+      state,
+      character,
+      state->regex_position == REGEX_AFTER_INTERVAL_SEPARATOR,
+      true
+    )
   ) {
     candidate = REGEX_INCOMPLETE_ENCODED_INTERVAL;
     if (character.decoded.continued) advance(lexer);
   }
 
-  if (candidate == REGEX_BACKREFERENCE) start_argument(lexer);
+  if (candidate == REGEX_BACKREFERENCE) {
+    character.spelling =
+      input->suffix_start ? SPELLED_CHARACTER_ESCAPE : SPELLED_PLAIN;
+    start_reference_number(input);
+  }
   if (
-    input->preserve_start &&
+    input->keep_end &&
     (input->pending || input->prefix) &&
     candidate != REGEX_MISSING_INTERVAL_CLOSE
   ) {
-    return emit_symbol(valid_symbols, REGEX_NUMERIC_START, symbol);
+    return emit_symbol(lexer, valid_symbols, REGEX_NUMERIC_START);
   }
 
   if (
@@ -1463,9 +1459,8 @@ static inline bool scan_regex_outside_bracket(
       lexer->lookahead != '\\' &&
       interval_symbol(state, lexer->lookahead, false) == candidate
     ) {
-      advance(lexer);
+      consume(lexer);
     }
-    lexer->mark_end(lexer);
   }
 #if !SED_REGEX_EXTENDED
   if (candidate == REGEX_END_ANCHOR) {
@@ -1480,9 +1475,9 @@ static inline bool scan_regex_outside_bracket(
   }
 #endif
   return emit_symbol(
+    lexer,
     valid_symbols,
-    spelled_regex_symbol(candidate, character.spelling),
-    symbol
+    spelled_regex_symbol(candidate, character.spelling)
   );
 }
 
@@ -1544,25 +1539,27 @@ operand_escape_symbol(const ScannerState *state, int32_t character) {
 static inline bool scan_operand_escape(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
-  const int32_t character = lexer->lookahead;
-  if (!source_character_is_valid(character)) {
+  if (lexer->eof(lexer) || at_invalid_character(lexer)) {
     const TSSymbol dangling = lexer->eof(lexer)
       ? operand_symbols[state->mode].incomplete_escape
       : ESCAPE_PREFIX;
-    return end_token_as(lexer, valid_symbols, dangling, symbol);
+    return end_token_as(lexer, valid_symbols, dangling);
   }
 
+  const int32_t character = lexer->lookahead;
   TSSymbol candidate = operand_escape_symbol(state, character);
-  if (candidate == REPLACEMENT_BACKREFERENCE) start_argument(lexer);
+  if (candidate == REPLACEMENT_BACKREFERENCE) {
+    lexer->mark_end(lexer);
+    start_reference_number((SourceLexer *)lexer);
+  }
   if (
     candidate != operand_symbols[state->mode].escape ||
     !is_character_escape_letter(character)
   ) {
     if (character == '\n') state->text_line_has_content = false;
-    return consume_as(lexer, valid_symbols, candidate, symbol);
+    return consume_as(lexer, valid_symbols, candidate);
   }
 
   const TSSymbol error = read_character_escape(lexer, state).error;
@@ -1573,7 +1570,7 @@ static inline bool scan_operand_escape(
       state->text_line_has_content = false;
     }
   }
-  return end_token_as(lexer, valid_symbols, candidate, symbol);
+  return end_token_as(lexer, valid_symbols, candidate);
 }
 
 static inline bool
@@ -1584,20 +1581,14 @@ at_match_reference(const TSLexer *lexer, const ScannerState *state) {
 static inline bool scan_operand_token(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   state->text_line_has_content = state->mode == MODE_TEXT;
   if (at_invalid_character(lexer)) {
-    return consume_invalid_character(lexer, valid_symbols, symbol);
+    return consume_invalid_character(lexer, valid_symbols);
   }
   if (at_match_reference(lexer, state)) {
-    return consume_as(
-      lexer,
-      valid_symbols,
-      REPLACEMENT_MATCH_REFERENCE,
-      symbol
-    );
+    return consume_as(lexer, valid_symbols, REPLACEMENT_MATCH_REFERENCE);
   }
 
   bool consumed = false;
@@ -1606,27 +1597,27 @@ static inline bool scan_operand_token(
   ) {
     if (lexer->lookahead == '\\') {
       if (consumed && !state->text_raw) break;
+      ((SourceLexer *)lexer)->keep_end = consumed;
       advance(lexer);
       if (!state->text_raw || !at_line_character(lexer)) {
         if (consumed) break;
-        return scan_operand_escape(lexer, state, valid_symbols, symbol);
+        return scan_operand_escape(lexer, state, valid_symbols);
       }
     }
     consume(lexer);
     consumed = true;
   }
   return emit_symbol(
+    lexer,
     valid_symbols,
-    operand_symbols[state->mode].literal,
-    symbol
+    operand_symbols[state->mode].literal
   );
 }
 
 static inline bool scan_regex_closer(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const bool at_end_of_source = lexer->eof(lexer);
 
@@ -1634,10 +1625,10 @@ static inline bool scan_regex_closer(
     if (
       state->regex_state != REGEX_BRACKET_BODY &&
       emit_symbol(
+        lexer,
         valid_symbols,
         at_end_of_source ? INCOMPLETE_BRACKET_LIST_MARKER
-                         : MISSING_BRACKET_LIST_MARKER,
-        symbol
+                         : MISSING_BRACKET_LIST_MARKER
       )
     ) {
       return true;
@@ -1645,51 +1636,51 @@ static inline bool scan_regex_closer(
     if (state->regex_bracket_term_state != REGEX_BRACKET_TERM_NONE) {
       if (
         emit_symbol(
+          lexer,
           valid_symbols,
           at_end_of_source ? REGEX_INCOMPLETE_BRACKET_TERM_PAYLOAD
-                           : REGEX_MISSING_BRACKET_TERM_PAYLOAD,
-          symbol
+                           : REGEX_MISSING_BRACKET_TERM_PAYLOAD
         )
       ) {
         return true;
       }
       end_bracket_term(state);
       return emit_symbol(
+        lexer,
         valid_symbols,
         at_end_of_source ? REGEX_INCOMPLETE_BRACKET_TERM
-                         : REGEX_MISSING_BRACKET_TERM_CLOSE,
-        symbol
+                         : REGEX_MISSING_BRACKET_TERM_CLOSE
       );
     }
     end_bracket_expression(state);
     return emit_symbol(
+      lexer,
       valid_symbols,
       at_end_of_source ? INCOMPLETE_BRACKET_EXPRESSION_MARKER
-                       : UNCLOSED_BRACKET_EXPRESSION_MARKER,
-      symbol
+                       : UNCLOSED_BRACKET_EXPRESSION_MARKER
     );
   }
 
-  if (state->regex_in_interval) {
+  if (in_interval(state)) {
     return emit_symbol(
+             lexer,
              valid_symbols,
              at_end_of_source ? REGEX_INCOMPLETE_INTERVAL_MINIMUM
-                              : REGEX_MISSING_INTERVAL_MINIMUM,
-             symbol
+                              : REGEX_MISSING_INTERVAL_MINIMUM
            ) ||
       emit_symbol(
+        lexer,
         valid_symbols,
         at_end_of_source ? REGEX_INCOMPLETE_INTERVAL
-                         : REGEX_MISSING_INTERVAL_CLOSE,
-        symbol
+                         : REGEX_MISSING_INTERVAL_CLOSE
       );
   }
 
   return state->regex_group_depth > 0 &&
     emit_symbol(
+      lexer,
       valid_symbols,
-      at_end_of_source ? REGEX_INCOMPLETE_GROUP : REGEX_UNCLOSED_GROUP,
-      symbol
+      at_end_of_source ? REGEX_INCOMPLETE_GROUP : REGEX_UNCLOSED_GROUP
     );
 }
 
@@ -1700,18 +1691,17 @@ static inline bool is_label_boundary(int32_t character) {
     character == '}';
 }
 
-static inline bool at_label_character(const TSLexer *lexer) {
+static inline bool at_label_character(TSLexer *lexer) {
   return at_line_character(lexer) && !is_label_boundary(lexer->lookahead);
 }
 
-static inline bool at_blank(const TSLexer *lexer) {
+static inline bool at_blank(TSLexer *lexer) {
   return is_blank(lexer->lookahead);
 }
 
 static inline bool scan_unexpected_command_text(
   TSLexer *lexer,
   const bool *valid_symbols,
-  TSSymbol *symbol,
   bool consumed
 ) {
   if (!valid_symbols[UNEXPECTED_COMMAND_TEXT]) return false;
@@ -1736,8 +1726,7 @@ static inline bool scan_unexpected_command_text(
     lexer->mark_end(lexer);
     consumed = true;
   }
-  return consumed &&
-    emit_symbol(valid_symbols, UNEXPECTED_COMMAND_TEXT, symbol);
+  return consumed && emit_symbol(lexer, valid_symbols, UNEXPECTED_COMMAND_TEXT);
 }
 
 static inline bool is_substitution_flag_character(int32_t character) {
@@ -1761,14 +1750,11 @@ static inline bool at_command_boundary(const TSLexer *lexer) {
     lexer->lookahead == '}';
 }
 
-static inline bool at_command_text(const TSLexer *lexer) {
-  return !at_command_boundary(lexer) && !at_blank(lexer);
-}
-
-static inline bool at_invalid_substitution_flag(const TSLexer *lexer) {
-  return at_command_text(lexer) &&
+static inline bool at_invalid_substitution_flag(TSLexer *lexer) {
+  return !at_command_boundary(lexer) &&
+    !at_blank(lexer) &&
     !is_substitution_flag_character(lexer->lookahead) &&
-    source_character_is_decoded(lexer->lookahead);
+    at_decoded_character(lexer);
 }
 
 static inline bool command_blanks_are_valid(const bool *valid_symbols) {
@@ -1776,41 +1762,39 @@ static inline bool command_blanks_are_valid(const bool *valid_symbols) {
     valid_symbols[BLANKS_AROUND_ADDRESS_SEPARATOR] ||
     valid_symbols[MISSING_SEPARATOR_BEFORE_UNMATCHED_BRACE_MARKER] ||
     valid_symbols[MISSING_COMMAND_SEPARATOR_MARKER] ||
-    valid_symbols[BRACE_LEADING_BLANKS];
+    valid_symbols[BRACE_LEADING_BLANKS] ||
+    valid_symbols[SCRIPT_TRAILING_BLANKS];
 }
 
-static inline bool scan_command_blanks(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol *symbol
-) {
+static inline bool
+scan_command_blanks(TSLexer *lexer, const bool *valid_symbols) {
   advance_past_blanks(lexer);
   const bool at_end_of_source = lexer->eof(lexer);
   const bool address = can_start_address(lexer);
   const bool after_separator = valid_symbols[OMITTED_ADDRESS_MARKER];
   if (after_separator && !address) {
     return emit_symbol(
+      lexer,
       valid_symbols,
       at_end_of_source ? INCOMPLETE_OMITTED_ADDRESS_MARKER
-                       : OMITTED_ADDRESS_MARKER,
-      symbol
+                       : OMITTED_ADDRESS_MARKER
     );
   }
   if (
     (after_separator || lexer->lookahead == ',') &&
-    end_token_as(lexer, valid_symbols, BLANKS_AROUND_ADDRESS_SEPARATOR, symbol)
+    end_token_as(lexer, valid_symbols, BLANKS_AROUND_ADDRESS_SEPARATOR)
   ) {
     return true;
   }
   if (
     address &&
-    emit_symbol(valid_symbols, MISSING_ADDRESS_SEPARATOR_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, MISSING_ADDRESS_SEPARATOR_MARKER)
   ) {
     return true;
   }
   if (
     at_end_of_source &&
-    emit_symbol(valid_symbols, INCOMPLETE_COMMAND_SEPARATOR_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, INCOMPLETE_COMMAND_SEPARATOR_MARKER)
   ) {
     return true;
   }
@@ -1818,59 +1802,53 @@ static inline bool scan_command_blanks(
     lexer->lookahead == '}' ||
     (at_end_of_source && valid_symbols[MISSING_CLOSING_BRACE_MARKER])
   ) {
-    return end_token_as(lexer, valid_symbols, BRACE_LEADING_BLANKS, symbol);
+    return end_token_as(lexer, valid_symbols, BRACE_LEADING_BLANKS);
   }
-  return (
-           at_end_of_source &&
-           end_token_as(lexer, valid_symbols, INCOMPLETE_COMMAND_TEXT, symbol)
-         ) ||
-    scan_unexpected_command_text(lexer, valid_symbols, symbol, true);
+  return (at_end_of_source &&
+           end_token_as(lexer, valid_symbols, INCOMPLETE_COMMAND_TEXT)) ||
+    scan_unexpected_command_text(lexer, valid_symbols, true) ||
+    (at_end_of_source &&
+      end_token_as(lexer, valid_symbols, SCRIPT_TRAILING_BLANKS));
 }
 
-static inline bool scan_block_trailing_blanks(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol *symbol
-) {
+static inline bool
+scan_block_trailing_blanks(TSLexer *lexer, const bool *valid_symbols) {
   while (at_blank(lexer)) {
     lexer->advance(lexer, true);
   }
   if (
     lexer->eof(lexer) && !valid_symbols[INCOMPLETE_COMMAND_SEPARATOR_MARKER]
   ) {
-    return false;
+    return end_token_as(lexer, valid_symbols, SCRIPT_TRAILING_BLANKS);
   }
   if (at_command_boundary(lexer)) {
-    return end_token_as(lexer, valid_symbols, BLOCK_TRAILING_BLANKS, symbol);
+    return end_token_as(lexer, valid_symbols, BLOCK_TRAILING_BLANKS);
   }
   if (at_invalid_character(lexer)) {
-    return consume_invalid_character(lexer, valid_symbols, symbol);
+    return consume_invalid_character(lexer, valid_symbols);
   }
-  return scan_unexpected_command_text(lexer, valid_symbols, symbol, false);
+  return scan_unexpected_command_text(lexer, valid_symbols, false);
 }
 
-static inline bool scan_command_recovery(
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol *symbol
-) {
+static inline bool
+scan_command_recovery(TSLexer *lexer, const bool *valid_symbols) {
   const bool at_end_of_source = lexer->eof(lexer);
   if (at_blank(lexer) && command_blanks_are_valid(valid_symbols)) {
-    return scan_command_blanks(lexer, valid_symbols, symbol);
+    return scan_command_blanks(lexer, valid_symbols);
   }
   if (
     lexer->lookahead == ',' &&
-    emit_symbol(valid_symbols, OMITTED_FIRST_ADDRESS_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, OMITTED_FIRST_ADDRESS_MARKER)
   ) {
     return true;
   }
   if (
     !can_start_address(lexer) &&
     emit_symbol(
+      lexer,
       valid_symbols,
       at_end_of_source ? INCOMPLETE_OMITTED_ADDRESS_MARKER
-                       : OMITTED_ADDRESS_MARKER,
-      symbol
+                       : OMITTED_ADDRESS_MARKER
     )
   ) {
     return true;
@@ -1889,18 +1867,18 @@ static inline bool scan_command_recovery(
       index++
     ) {
       const TSSymbol marker = boundary_markers[index][at_end_of_source ? 0 : 1];
-      if (emit_symbol(valid_symbols, marker, symbol)) return true;
+      if (emit_symbol(lexer, valid_symbols, marker)) return true;
     }
   } else if (!at_blank(lexer)) {
     if (
-      emit_symbol(valid_symbols, OMITTED_FILE_SEPARATOR_MARKER, symbol) ||
+      emit_symbol(lexer, valid_symbols, OMITTED_FILE_SEPARATOR_MARKER) ||
       emit_symbol(
+        lexer,
         valid_symbols,
-        MISSING_SEPARATOR_AFTER_UNMATCHED_BRACE_MARKER,
-        symbol
+        MISSING_SEPARATOR_AFTER_UNMATCHED_BRACE_MARKER
       ) ||
       (lexer->lookahead == '#' &&
-        emit_symbol(valid_symbols, NONCONFORMING_MISSING_LABEL_MARKER, symbol))
+        emit_symbol(lexer, valid_symbols, NONCONFORMING_MISSING_LABEL_MARKER))
     ) {
       return true;
     }
@@ -1908,60 +1886,54 @@ static inline bool scan_command_recovery(
 
   if (at_end_of_source) {
     if (
-      emit_symbol(valid_symbols, MISSING_CLOSING_BRACE_MARKER, symbol) ||
-      emit_symbol(valid_symbols, INCOMPLETE_COMMAND_SEPARATOR_MARKER, symbol)
+      emit_symbol(lexer, valid_symbols, MISSING_CLOSING_BRACE_MARKER) ||
+      emit_symbol(lexer, valid_symbols, INCOMPLETE_COMMAND_SEPARATOR_MARKER)
     ) {
       return true;
     }
   } else if (lexer->lookahead == '}') {
     if (
       emit_symbol(
+        lexer,
         valid_symbols,
-        MISSING_SEPARATOR_BEFORE_UNMATCHED_BRACE_MARKER,
-        symbol
+        MISSING_SEPARATOR_BEFORE_UNMATCHED_BRACE_MARKER
       ) ||
-      emit_symbol(valid_symbols, MISSING_COMMAND_SEPARATOR_MARKER, symbol)
+      emit_symbol(lexer, valid_symbols, MISSING_COMMAND_SEPARATOR_MARKER)
     ) {
       return true;
     }
   }
 
   return emit_symbol(
+           lexer,
            valid_symbols,
            at_end_of_source ? MISSING_TEXT_INTRODUCER_MARKER
-                            : NONCONFORMING_MISSING_TEXT_INTRODUCER_MARKER,
-           symbol
+                            : NONCONFORMING_MISSING_TEXT_INTRODUCER_MARKER
          ) ||
     (at_line_end(lexer) &&
       emit_symbol(
+        lexer,
         valid_symbols,
         at_end_of_source ? MISSING_OPENING_DELIMITER_MARKER
-                         : NONCONFORMING_MISSING_OPENING_DELIMITER_MARKER,
-        symbol
+                         : NONCONFORMING_MISSING_OPENING_DELIMITER_MARKER
       )) ||
-    scan_unexpected_command_text(lexer, valid_symbols, symbol, false);
+    scan_unexpected_command_text(lexer, valid_symbols, false);
 }
 
 static inline bool scan_text_introducer(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   advance(lexer);
   if (lexer->eof(lexer)) {
-    return end_token_as(
-      lexer,
-      valid_symbols,
-      TEXT_INCOMPLETE_INTRODUCER,
-      symbol
-    );
+    return end_token_as(lexer, valid_symbols, TEXT_INCOMPLETE_INTRODUCER);
   }
   if (lexer->lookahead != '\n') {
     return emit_symbol(
+      lexer,
       valid_symbols,
-      NONCONFORMING_MISSING_TEXT_INTRODUCER_MARKER,
-      symbol
+      NONCONFORMING_MISSING_TEXT_INTRODUCER_MARKER
     );
   }
   consume(lexer);
@@ -1975,14 +1947,13 @@ static inline bool scan_text_introducer(
   }
   state->text_at_eof = lexer->eof(lexer);
   state->text_raw = state->text_at_eof && escaped;
-  return emit_symbol(valid_symbols, TEXT_COMMAND_START, symbol);
+  return emit_symbol(lexer, valid_symbols, TEXT_COMMAND_START);
 }
 
 static inline bool scan_opening_delimiter(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   static const struct {
     TSSymbol symbol;
@@ -2002,38 +1973,92 @@ static inline bool scan_opening_delimiter(
       (candidate != REGEX_ADDRESS_START || lexer->lookahead == '/') &&
       valid_symbols[candidate]
     ) {
-      enter_mode(state, openers[index].mode, lexer->lookahead);
-      return consume_as(lexer, valid_symbols, candidate, symbol);
+      const int32_t delimiter = lexer->lookahead;
+      consume_as(lexer, valid_symbols, candidate);
+      enter_mode(state, openers[index].mode, delimiter);
+      return true;
     }
   }
   return false;
 }
 
+static inline void advance_past_context_address(TSLexer *lexer) {
+  if (lexer->lookahead == '\\') advance(lexer);
+  if (!at_decoded_character(lexer)) {
+    do {
+      advance(lexer);
+    } while (!at_decoded_character(lexer));
+    return;
+  }
+  if (at_line_character(lexer) && lexer->lookahead != '\\') {
+    ScannerState state;
+    enter_mode(&state, MODE_REGEX_ADDRESS, lexer->lookahead);
+    advance(lexer);
+    while (!at_operand_end(lexer, &state)) {
+      track_regex_source(&state, lexer->lookahead);
+      advance(lexer);
+    }
+  }
+  if (!at_line_end(lexer)) advance(lexer);
+}
+
+static inline TSSymbol address_limit_marker(TSLexer *lexer) {
+  ((SourceLexer *)lexer)->keep_end = true;
+  while (
+    can_start_address(lexer) || lexer->lookahead == ',' || at_blank(lexer)
+  ) {
+    if (lexer->lookahead == '/' || lexer->lookahead == '\\') {
+      advance_past_context_address(lexer);
+    } else {
+      advance(lexer);
+    }
+  }
+  while (lexer->lookahead == '!' || at_blank(lexer)) advance(lexer);
+  switch (lexer->lookahead) {
+    case ':':
+    case '#':
+      return ADDRESS_LIMIT_0_MARKER;
+    case '=':
+    case 'a':
+    case 'i':
+    case 'q':
+    case 'r':
+      return ADDRESS_LIMIT_1_MARKER;
+    default:
+      return ADDRESS_LIMIT_2_MARKER;
+  }
+}
+
 static inline bool scan_command_token(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   if (at_blank(lexer) && valid_symbols[BLOCK_TRAILING_BLANKS]) {
-    return scan_block_trailing_blanks(lexer, valid_symbols, symbol);
+    return scan_block_trailing_blanks(lexer, valid_symbols);
+  }
+  if (
+    valid_symbols[ADDRESS_LIMIT_2_MARKER] &&
+    (can_start_address(lexer) || lexer->lookahead == ',')
+  ) {
+    return emit_symbol(lexer, valid_symbols, address_limit_marker(lexer));
   }
   if (
     (lexer->lookahead == ';' || lexer->lookahead == '\n') &&
-    emit_symbol(valid_symbols, EMPTY_COMMAND_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, EMPTY_COMMAND_MARKER)
   ) {
     return true;
   }
   if (
     lexer->lookahead == 'n' &&
-    consume_as(lexer, valid_symbols, DEFAULT_OUTPUT_SUPPRESSION, symbol)
+    consume_as(lexer, valid_symbols, DEFAULT_OUTPUT_SUPPRESSION)
   ) {
     return true;
   }
 
   static const struct {
     TSSymbol symbol;
-    bool (*accepts)(const TSLexer *lexer);
+    bool (*accepts)(TSLexer *lexer);
   } runs[] = {
     {COMMENT_TEXT, at_line_character},
     {FILE_ARGUMENT, at_line_character},
@@ -2048,8 +2073,7 @@ static inline bool scan_command_token(
         lexer,
         valid_symbols,
         runs[index].accepts,
-        runs[index].symbol,
-        symbol
+        runs[index].symbol
       )
     ) {
       return true;
@@ -2065,13 +2089,13 @@ static inline bool scan_command_token(
   if (
     !at_line_end(lexer) &&
     !is_label_boundary(lexer->lookahead) &&
-    emit_symbol(valid_symbols, OMITTED_LABEL_SEPARATOR_MARKER, symbol)
+    emit_symbol(lexer, valid_symbols, OMITTED_LABEL_SEPARATOR_MARKER)
   ) {
     return true;
   }
   if (
     at_invalid_character(lexer) &&
-    consume_invalid_character(lexer, valid_symbols, symbol)
+    consume_invalid_character(lexer, valid_symbols)
   ) {
     return true;
   }
@@ -2079,52 +2103,53 @@ static inline bool scan_command_token(
     advance_past_blanks(lexer);
     return lexer->lookahead != ';' &&
       lexer->lookahead != '\n' &&
-      emit_symbol(valid_symbols, LABEL_COMMAND_END, symbol);
+      emit_symbol(lexer, valid_symbols, LABEL_COMMAND_END);
   }
   if (lexer->lookahead == '\\' && valid_symbols[TEXT_COMMAND_START]) {
-    return scan_text_introducer(lexer, state, valid_symbols, symbol);
+    return scan_text_introducer(lexer, state, valid_symbols);
   }
   if (
     can_start_address(lexer) &&
-    (emit_symbol(valid_symbols, MISSING_ADDRESS_SEPARATOR_MARKER, symbol) ||
-      consume_as(lexer, valid_symbols, RESERVED_UNKNOWN_FUNCTION_TOKEN, symbol))
+    (emit_symbol(lexer, valid_symbols, MISSING_ADDRESS_SEPARATOR_MARKER) ||
+      consume_as(lexer, valid_symbols, RESERVED_UNKNOWN_FUNCTION_TOKEN))
   ) {
     return true;
   }
-  return scan_opening_delimiter(lexer, state, valid_symbols, symbol) ||
-    scan_command_recovery(lexer, valid_symbols, symbol);
+  const bool supplementary = lexer->lookahead > 0xffff;
+  return scan_opening_delimiter(lexer, state, valid_symbols) ||
+    scan_command_recovery(lexer, valid_symbols) ||
+    (supplementary && consume_as(lexer, valid_symbols, SINGLE_CHARACTER));
 }
 
 static inline bool scan_delimited_token(
   TSLexer *lexer,
   ScannerState *state,
-  const bool *valid_symbols,
-  TSSymbol *symbol
+  const bool *valid_symbols
 ) {
   const bool regex_mode = is_regex_mode(state->mode);
   if (at_operand_end(lexer, state)) {
-    if (regex_mode && scan_regex_closer(lexer, state, valid_symbols, symbol)) {
+    if (regex_mode && scan_regex_closer(lexer, state, valid_symbols)) {
       return true;
     }
     if (
       lexer->eof(lexer) &&
       !state->text_line_has_content &&
-      emit_symbol(valid_symbols, MISSING_TEXT_MARKER, symbol)
+      emit_symbol(lexer, valid_symbols, MISSING_TEXT_MARKER)
     ) {
       state->text_line_has_content = true;
       return true;
     }
     return at_line_end(lexer)
-      ? end_unterminated_mode(lexer, state, valid_symbols, symbol)
-      : scan_closing_delimiter(lexer, state, valid_symbols, symbol);
+      ? end_unterminated_mode(lexer, state, valid_symbols)
+      : scan_closing_delimiter(lexer, state, valid_symbols);
   }
 
   if (!regex_mode) {
-    return scan_operand_token(lexer, state, valid_symbols, symbol);
+    return scan_operand_token(lexer, state, valid_symbols);
   }
   return state->regex_state != REGEX_OUTSIDE_BRACKET
-    ? scan_regex_inside_bracket(lexer, state, valid_symbols, symbol)
-    : scan_regex_outside_bracket(lexer, state, valid_symbols, symbol);
+    ? scan_regex_inside_bracket(lexer, state, valid_symbols)
+    : scan_regex_outside_bracket(lexer, state, valid_symbols);
 }
 
 static inline void advance_source(TSLexer *lexer, bool skip) {
@@ -2137,15 +2162,23 @@ static inline void advance_source(TSLexer *lexer, bool skip) {
     input->pending = false;
   } else {
     input->source->advance(input->source, skip);
+    if (
+      is_high_surrogate(lexer->lookahead) &&
+      is_low_surrogate(input->source->lookahead)
+    ) {
+      input->source->advance(input->source, skip);
+    }
   }
   lexer->lookahead = input->source->lookahead;
 }
 
 static inline void mark_source_end(TSLexer *lexer) {
   SourceLexer *input = (SourceLexer *)lexer;
-  if (input->pending) return;
+  const bool joined =
+    lexer->lookahead > 0xffff && is_low_surrogate(input->source->lookahead);
+  if (input->pending || joined) return;
   if (input->prefix) {
-    if (input->preserve_start) return;
+    if (input->keep_end) return;
     const unsigned end =
       input->suffix_start ? input->suffix_start : input->consumed;
     input->state->argument_remaining = (uint8_t)(end - input->prefix);
@@ -2159,46 +2192,6 @@ static inline void mark_source_end(TSLexer *lexer) {
 static inline bool source_eof(const TSLexer *lexer) {
   const SourceLexer *input = (const SourceLexer *)lexer;
   return !input->pending && input->source->eof(input->source);
-}
-
-static inline bool sed_scanner_scan_impl(
-  ScannerState *state,
-  TSLexer *lexer,
-  const bool *valid_symbols,
-  TSSymbol *symbol
-) {
-  if (valid_symbols[ERROR_SENTINEL]) {
-    return false;
-  }
-
-  if (state->mode == MODE_NONE) {
-    return scan_command_token(lexer, state, valid_symbols, symbol);
-  }
-
-  SourceLexer input = {
-    .lexer =
-      {.lookahead = lexer->lookahead,
-        .advance = advance_source,
-        .mark_end = mark_source_end,
-        .eof = source_eof},
-    .source = lexer,
-    .state = state,
-    .marked = state->regex_source,
-  };
-  int32_t high = lexer->lookahead;
-  if (high >= 0xd800 && high <= 0xdbff) {
-    advance(lexer);
-    int32_t low = lexer->lookahead;
-    if (low >= 0xdc00 && low <= 0xdfff)
-      input.lexer.lookahead = 0x10000 + ((high - 0xd800) << 10) + low - 0xdc00;
-    else input.pending = true;
-  }
-  const bool found =
-    scan_delimited_token(&input.lexer, state, valid_symbols, symbol);
-  if (is_regex_mode(state->mode)) {
-    state->regex_source = input.marked;
-  }
-  return found;
 }
 
 static inline void update_regex_state(ScannerState *state, TSSymbol symbol) {
@@ -2249,8 +2242,10 @@ static inline void update_regex_state(ScannerState *state, TSSymbol symbol) {
       state->regex_position = REGEX_AFTER_ATOM;
       return;
     case REGEX_INTERVAL_OPEN:
-      state->regex_in_interval = true;
-      state->regex_position = REGEX_AFTER_ATOM;
+      state->regex_position = REGEX_IN_INTERVAL;
+      return;
+    case REGEX_INTERVAL_SEPARATOR:
+      state->regex_position = REGEX_AFTER_INTERVAL_SEPARATOR;
       return;
     case REGEX_INTERVAL_CLOSE:
     case REGEX_MISSING_INTERVAL_CLOSE:
@@ -2259,7 +2254,6 @@ static inline void update_regex_state(ScannerState *state, TSSymbol symbol) {
     case REGEX_INVALID_INTERVAL_CLOSE:
     case REGEX_INCOMPLETE_INTERVAL_CLOSE:
 #endif
-      state->regex_in_interval = false;
       state->regex_position = REGEX_AFTER_DUPLICATION_SYMBOL;
       return;
     case REGEX_ZERO_OR_MORE:
@@ -2268,75 +2262,66 @@ static inline void update_regex_state(ScannerState *state, TSSymbol symbol) {
       state->regex_position = REGEX_AFTER_DUPLICATION_SYMBOL;
       return;
     default:
-      state->regex_position = REGEX_AFTER_ATOM;
+      if (!in_interval(state)) state->regex_position = REGEX_AFTER_ATOM;
       return;
   }
 }
 
 static inline bool
-scan_argument(ScannerState *state, TSLexer *lexer, const bool *valid) {
-  TSSymbol symbol = ESCAPE_ARGUMENT;
-  unsigned count = state->argument_remaining;
-  if (!count) {
-    count = state->suffix_length;
+scan_argument(TSLexer *lexer, ScannerState *state, const bool *valid_symbols) {
+  TSSymbol candidate = ESCAPE_ARGUMENT;
+  if (state->argument_remaining == 0) {
+    state->argument_remaining = state->suffix_length;
     state->suffix_length = 0;
-    if (valid[REFERENCE_NUMBER]) {
-      symbol = count == 1 ? REFERENCE_NUMBER : ENCODED_REFERENCE_NUMBER;
-    }
-    if (count > 2 && lexer->lookahead == '\\') {
-      state->argument_remaining = (uint8_t)(count - 2);
-      count = 2;
-    }
-  } else {
-    if (lexer->lookahead == '\\') {
-      count = count > 1 ? 2 : 1;
-      state->argument_remaining -= (uint8_t)count;
-    } else {
-      do {
-        if (lexer->eof(lexer)) return false;
-        advance(lexer);
-        state->argument_remaining--;
-      } while (state->argument_remaining && lexer->lookahead != '\\');
-      count = 0;
+    if (valid_symbols[REFERENCE_NUMBER]) {
+      candidate = state->argument_remaining == 1 ? REFERENCE_NUMBER
+        : state->argument_remaining == 2         ? ESCAPED_REFERENCE_NUMBER
+                                                 : ENCODED_REFERENCE_NUMBER;
     }
   }
-  if (!valid[symbol]) return false;
-  while (count--) {
-    if (lexer->eof(lexer)) return false;
+  // Each leaf is a backslash pair or a run without backslashes.
+  const bool pair = lexer->lookahead == '\\';
+  uint8_t length = 0;
+  do {
     advance(lexer);
-  }
-  lexer->mark_end(lexer);
-  lexer->result_symbol = symbol;
-  return true;
+    length++;
+  } while (
+    length < state->argument_remaining &&
+    (pair ? length < 2 : lexer->lookahead != '\\')
+  );
+  state->argument_remaining -= length;
+  return end_token_as(lexer, valid_symbols, candidate);
 }
 
 static inline bool
 sed_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+  if (valid_symbols[ERROR_SENTINEL]) return false;
   ScannerState next = *(ScannerState *)payload;
-  if (next.argument_remaining || next.suffix_length) {
-    if (
-      valid_symbols[ERROR_SENTINEL] ||
-      !scan_argument(&next, lexer, valid_symbols)
-    )
-      return false;
-    *(ScannerState *)payload = next;
-    return true;
-  }
-  TSSymbol symbol;
-
+  SourceLexer input = {
+    .lexer =
+      {.lookahead = lexer->lookahead,
+        .advance = advance_source,
+        .mark_end = mark_source_end,
+        .eof = source_eof},
+    .source = lexer,
+    .state = &next,
+    .marked = next.regex_source,
+  };
   lexer->mark_end(lexer);
-  const bool found =
-    sed_scanner_scan_impl(&next, lexer, valid_symbols, &symbol);
-  if (lexer->lookahead > 0x7f) {
-    advance(lexer);
+  if (next.argument_remaining || next.suffix_length) {
+    if (!scan_argument(&input.lexer, &next, valid_symbols)) return false;
+    next.regex_source = ((ScannerState *)payload)->regex_source;
+  } else {
+    const bool found = next.mode == MODE_NONE
+      ? scan_command_token(&input.lexer, &next, valid_symbols)
+      : scan_delimited_token(&input.lexer, &next, valid_symbols);
+    if (lexer->lookahead > 0x7f) advance(lexer);
+    if (!found) return false;
+    if (is_regex_mode(next.mode)) next.regex_source = input.marked;
+    update_regex_state(&next, input.lexer.result_symbol);
   }
-  if (!found) {
-    return false;
-  }
-
-  update_regex_state(&next, symbol);
   *(ScannerState *)payload = next;
-  lexer->result_symbol = symbol;
+  lexer->result_symbol = input.lexer.result_symbol;
   return true;
 }
 

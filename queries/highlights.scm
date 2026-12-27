@@ -19,10 +19,10 @@
 ] @string.escape
 
 (sed_boundary_assertion
-  !argument) @operator
+  !escape) @operator
 
 (sed_character_class
-  !argument) @character.special
+  !escape) @character.special
 
 (negation_operator) @operator
 
@@ -132,45 +132,39 @@
 (bracket_list
   "-" @string.regexp)
 
-(one_char_or_coll_elem_ere
+(one_char_or_coll_elem_bre
   "." @character.special)
 
-(ere_expression
+(bre_expression
   [
     "^"
     "$"
   ] @operator)
 
-(ere_expression
+(nondupl_bre
   [
-    "("
-    ")"
+    "\\("
+    "\\)"
   ] @punctuation.bracket)
 
-(ere_dupl_symbol
+(bre_dupl_symbol
   [
-    "{"
-    "}"
+    "\\{"
+    "\\}"
   ] @punctuation.bracket)
 
-(ere_dupl_symbol
+(bre_dupl_symbol
   [
     "*"
-    "+"
-    "?"
+    "\\+"
+    "\\?"
   ] @operator)
 
-(ere_dupl_symbol
+(bre_dupl_symbol
   "," @punctuation.delimiter)
 
 (unexpected_interval_separator
   "," @punctuation.delimiter)
-
-(extended_reg_exp
-  "|" @operator)
-
-(ere_dupl_symbol
-  modifier: (repetition_modifier) @operator)
 
 (ordinary_character) @string.regexp
 
@@ -199,3 +193,6 @@
   verb: (function_verb) @keyword.directive
   comment: (comment
     suppression: (default_output_suppression)))
+
+(basic_reg_exp
+  "\\|" @operator)
