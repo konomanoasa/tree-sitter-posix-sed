@@ -25,29 +25,9 @@ CompileFlags:
 ---
 If:
   PathMatch:
-    - posix_sed_ere/src/.*
-    - src/.*
-CompileFlags:
-  Add:
-    - -I.
-
----
-If:
-  PathMatch:
-    - common/scanner\.h
-    - test/scanner\.test\.c
-CompileFlags:
-  Add:
-    - -DSED_REGEX_EXTENDED=0
-    - -I../src
-
----
-If:
-  PathMatch:
     - bindings/go/.*scanner\.c
 CompileFlags:
   Add:
-    - -I../../src
     - -ferror-limit=0
 
 ---
@@ -55,6 +35,5 @@ If:
   PathMatch:
     - bindings/node/.*\.cc
 CompileFlags:
-  CompilationDatabase: build/Release
   Add:
     - -std=c++17

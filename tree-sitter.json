@@ -8,6 +8,7 @@
       "path": ".",
       "highlights": "queries/posix_sed/highlights.scm",
       "external-files": [
+        "common/grammar.js",
         "common/scanner.h",
         "src/tokens.h"
       ]
@@ -19,6 +20,7 @@
       "path": "posix_sed_ere",
       "highlights": "queries/posix_sed_ere/highlights.scm",
       "external-files": [
+        "common/grammar.js",
         "common/scanner.h",
         "posix_sed_ere/src/tokens.h"
       ]
