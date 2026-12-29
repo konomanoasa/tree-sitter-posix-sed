@@ -1,58 +1,80 @@
 import assert from "node:assert/strict";
 
-const newlineByte = 0x0a;
-
-function sourceEndPoint(source) {
+export function sourceEndPoint(source) {
   const bytes = Buffer.from(source);
   let row = 0;
-  for (const byte of bytes) if (byte === newlineByte) row += 1;
-  return `${row}:${bytes.length - bytes.lastIndexOf(newlineByte) - 1}`;
+  for (const byte of bytes) if (byte === 0x0a) row++;
+  return `${row}:${bytes.length - bytes.lastIndexOf(0x0a) - 1}`;
 }
 
-function readCst(tree, source) {
-  const bytes = Buffer.from(source);
-  const lineStarts = [0];
-  for (let index = 0; index < bytes.length; index++) {
-    if (bytes[index] === newlineByte) lineStarts.push(index + 1);
+function lineOffsets(bytes) {
+  const offsets = [0];
+  const newlineByte = 0x0a;
+  for (const [index, byte] of bytes.entries()) {
+    if (byte === newlineByte) offsets.push(index + 1);
   }
+  return offsets;
+}
+
+function* cstRows(output) {
+  for (const line of output.split("\n")) {
+    const match = /^([0-9]+:[0-9]+) +- +([0-9]+:[0-9]+)( +)([^\n]*)$/.exec(
+      line,
+    );
+    if (!match) continue;
+    const [, start, end, padding, label] = match;
+    const recovery = label.startsWith("•");
+    const content = recovery ? label.slice(1) : label;
+    if (content.startsWith("`")) continue;
+    const width = line.indexOf("-") - 1;
+    const depth =
+      padding.length - Math.max(0, width - end.length) + Number(recovery);
+    yield { start, end, depth, content, line, recovery };
+  }
+}
+
+export function parseCst(cst, source) {
+  const bytes = Buffer.from(source);
+  const offsets = lineOffsets(bytes);
   const nodes = [];
   const ancestors = [];
-  for (const line of tree.split("\n")) {
-    const row = /^([0-9]+):([0-9]+) +- +([0-9]+):([0-9]+) +/.exec(line);
-    if (row === null) continue;
-    const match =
-      /^(([a-z_][a-z_0-9]*): )?([a-z_][a-z_0-9]*|ERROR|MISSING|"[^"]+")/.exec(
-        line.slice(row[0].length),
+  for (const row of cstRows(cst)) {
+    const { start, end, content, depth } = row;
+    const label =
+      /^(?:([a-z_0-9]+): )?([a-z_0-9]+|ERROR|MISSING|"(?:[^"\\]|\\.)*")/.exec(
+        content,
       );
-    if (match === null) continue;
-    const [location, startRow, startColumn, endRow, endColumn] = row;
-    const indentation = location.length;
-    while (ancestors.length && ancestors.at(-1).indentation >= indentation) {
-      ancestors.pop();
-    }
-    const [, , field, kind] = match;
-    const start = [Number(startRow), Number(startColumn)];
-    const end = [Number(endRow), Number(endColumn)];
-    const index = nodes.length;
+    if (!label) continue;
+    const [, field, kind] = label;
+    while (ancestors.at(-1)?.depth >= depth) ancestors.pop();
+    const parent = ancestors.at(-1)?.index ?? null;
+    const [startRow, startColumn] = start.split(":").map(Number);
+    const [endRow, endColumn] = end.split(":").map(Number);
+    ancestors.push({ depth, index: nodes.length });
     nodes.push({
-      parent: ancestors.at(-1)?.index ?? null,
       kind,
       field: field ?? null,
-      start,
-      end,
-      startByte: lineStarts[start[0]] + start[1],
-      endByte: lineStarts[end[0]] + end[1],
+      parent,
+      start: [startRow, startColumn],
+      end: [endRow, endColumn],
+      startByte: offsets[startRow] + startColumn,
+      endByte: offsets[endRow] + endColumn,
     });
-    ancestors.push({ indentation, index });
   }
+  assert.equal(nodes[0]?.kind, "script", cst);
+  assert.equal(
+    nodes[0].end.join(":"),
+    sourceEndPoint(bytes),
+    "root must reach the edited source end",
+  );
   return nodes;
 }
 
-function nodeRange(node) {
+export function nodeRange(node) {
   return `[${node.start.join(", ")}] - [${node.end.join(", ")}]`;
 }
 
-function subtree(nodes, index) {
+export function subtree(nodes, index) {
   let end = index + 1;
   while (
     end < nodes.length &&
@@ -63,7 +85,7 @@ function subtree(nodes, index) {
   return nodes.slice(index, end);
 }
 
-function issueSignatures(nodes, root = 0) {
+export function issueSignatures(nodes, root = 0) {
   return subtree(nodes, root).flatMap((issue, offset) => {
     if (issue.kind !== "syntax_issue") return [];
     assert.equal(issue.field, "issue", "issues must use the issue field");
@@ -89,38 +111,7 @@ function issueSignatures(nodes, root = 0) {
   });
 }
 
-function issuePaths(nodes) {
-  return issueSignatures(nodes).map(
-    ({ outcome, reason }) => `${outcome}/${reason}`,
-  );
-}
-
-function syntaxSignatures(
-  nodes,
-  types = nodes.map(({ kind }) => kind),
-  root = 0,
-) {
-  const selected = new Set(types);
-  const depths = [];
-  return subtree(nodes, root).flatMap((node, index) => {
-    const depth = index === 0 ? 0 : depths[node.parent - root];
-    const included = selected.has(node.kind);
-    depths[index] = depth + Number(included);
-    if (!included) return [];
-    const field = node.field === null ? "" : `${node.field}: `;
-    return [`${"  ".repeat(depth)}${field}${node.kind} ${nodeRange(node)}`];
-  });
-}
-
-function assertNoNodes(nodes, ...types) {
-  assert.deepEqual(
-    nodes.filter(({ kind }) => types.includes(kind)),
-    [],
-    `unexpected ${types.join(", ")} node`,
-  );
-}
-
-function publicNodes(nodes) {
+export function publicNodes(nodes) {
   const visible = [];
   const parents = [];
   const missing = [];
@@ -139,16 +130,46 @@ function publicNodes(nodes) {
   return visible;
 }
 
-function topLevelEditingCommands(nodes) {
+export function issuePaths(nodes) {
+  return issueSignatures(nodes).map(
+    ({ outcome, reason }) => `${outcome}/${reason}`,
+  );
+}
+
+export function syntaxSignatures(
+  nodes,
+  types = nodes.map(({ kind }) => kind),
+  root = 0,
+) {
+  const selected = new Set(types);
+  const depths = [];
+  return subtree(nodes, root).flatMap((node, index) => {
+    const depth = index === 0 ? 0 : depths[node.parent - root];
+    const included = selected.has(node.kind);
+    depths[index] = depth + Number(included);
+    if (!included) return [];
+    const field = node.field === null ? "" : `${node.field}: `;
+    return [`${"  ".repeat(depth)}${field}${node.kind} ${nodeRange(node)}`];
+  });
+}
+
+export function assertNoNodes(nodes, ...types) {
+  assert.deepEqual(
+    nodes.filter(({ kind }) => types.includes(kind)),
+    [],
+    `unexpected ${types.join(", ")} node`,
+  );
+}
+
+export function relativeChildren(nodes, parentKind, childKind) {
   const publicTree = publicNodes(nodes);
-  const list = publicTree.findIndex(({ kind }) => kind === "command_list");
-  assert.notEqual(list, -1, "missing command_list");
-  return publicTree.flatMap((command, index) => {
-    if (command.parent !== list || command.kind !== "editing_command")
-      return [];
+  const parentIndex = publicTree.findIndex(({ kind }) => kind === parentKind);
+  assert.notEqual(parentIndex, -1, `missing ${parentKind}`);
+  return publicTree.flatMap((child, index) => {
+    if (child.parent !== parentIndex || child.kind !== childKind) return [];
     const relativePoint = ([row, column]) => [
-      row - command.start[0],
-      row === command.start[0] ? column - command.start[1] : column,
+      row - child.start[0],
+      row === child.start[0] ? column - child.start[1] : column,
     ];
     const nodes = subtree(publicTree, index).map((node, offset) => ({
       kind: node.kind,
@@ -156,33 +177,9 @@ function topLevelEditingCommands(nodes) {
       field: offset === 0 ? null : node.field,
       start: relativePoint(node.start),
       end: relativePoint(node.end),
-      startByte: node.startByte - command.startByte,
-      endByte: node.endByte - command.startByte,
+      startByte: node.startByte - child.startByte,
+      endByte: node.endByte - child.startByte,
     }));
-    return [{ start: command.start, nodes }];
+    return [{ start: child.start, nodes }];
   });
 }
-
-function parseCst(tree, source) {
-  const nodes = readCst(tree, source);
-  assert.equal(nodes[0]?.kind, "script", tree);
-  assert.equal(
-    nodes[0].end.join(":"),
-    sourceEndPoint(source),
-    "root must reach the edited source end",
-  );
-  return nodes;
-}
-
-export {
-  assertNoNodes,
-  issuePaths,
-  issueSignatures,
-  nodeRange,
-  parseCst,
-  publicNodes,
-  sourceEndPoint,
-  subtree,
-  syntaxSignatures,
-  topLevelEditingCommands,
-};

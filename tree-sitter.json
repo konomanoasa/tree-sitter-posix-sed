@@ -3,7 +3,7 @@
   "grammars": [
     {
       "name": "posix_sed",
-      "title": "POSIX sed",
+      "title": "POSIX sed (BRE)",
       "scope": "source.posix_sed",
       "path": ".",
       "highlights": "queries/highlights.scm",

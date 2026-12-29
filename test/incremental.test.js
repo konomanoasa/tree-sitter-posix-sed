@@ -5,8 +5,8 @@ import {
   assertNoNodes,
   issuePaths,
   issueSignatures,
+  relativeChildren,
   syntaxSignatures,
-  topLevelEditingCommands,
 } from "./support/cst.js";
 import {
   applyEdits,
@@ -173,7 +173,11 @@ for (const grammar of grammars) {
         },
       ].map(({ source: commandSource, start }) => {
         const result = parseSuccessfully(grammar.scope, commandSource);
-        const command = topLevelEditingCommands(result.nodes)[0];
+        const command = relativeChildren(
+          result.nodes,
+          "command_list",
+          "editing_command",
+        )[0];
         return {
           start: [start[0] + command.start[0], start[1] + command.start[1]],
           nodes: command.nodes,
@@ -213,7 +217,11 @@ for (const grammar of grammars) {
           history.edits,
         );
         assert.deepEqual(issuePaths(result.nodes), testCase.issues);
-        const commands = topLevelEditingCommands(result.nodes);
+        const commands = relativeChildren(
+          result.nodes,
+          "command_list",
+          "editing_command",
+        );
         for (const command of expected) {
           assert.deepEqual(
             commands.find(

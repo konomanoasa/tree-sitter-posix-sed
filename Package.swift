@@ -20,8 +20,7 @@ let package = Package(
         "posix_sed_ere/src/parser.c", "posix_sed_ere/src/scanner.c",
       ],
       resources: [.copy("bindings/swift/queries")],
-      publicHeadersPath: "bindings/swift",
-      cSettings: [.headerSearchPath("src")]
+      publicHeadersPath: "bindings/swift"
     ),
     .testTarget(
       name: "TreeSitterPosixSedTests",

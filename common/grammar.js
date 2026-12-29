@@ -28,7 +28,6 @@ const functionDefinitions = [
   { rule: "comment_function", spelling: "#", form: "comment" },
 ];
 
-// How a command ends, for the operand forms that are not chainable.
 const functionKinds = {
   block: "block",
   optionalLabel: "label",
@@ -1033,7 +1032,6 @@ function escapeSpellingRules(mode) {
     ),
     "regex_encoded_backreference",
     "encoded_reference_number",
-    // An escape can also spell the backslash of these symbols.
     "regex_character_class",
     "regex_boundary_assertion",
     "regex_incomplete_escape",

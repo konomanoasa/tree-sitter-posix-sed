@@ -1,6 +1,6 @@
 package tree_sitter_posix_sed
 
-// #cgo CFLAGS: -std=c17 -I${SRCDIR}/../../src
+// #cgo CFLAGS: -std=c17
 // #include "../c/tree_sitter/tree-sitter-posix-sed.h"
 import "C"
 

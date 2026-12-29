@@ -1,18 +1,37 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   configureClangd,
   diagnosticTimeoutMs,
-  goSources,
   llvmCommands,
   run,
   scannerContract,
   variants,
 } from "./configure-clangd.js";
-import { packageName, tokenName } from "./tree-sitter.js";
+import { tokenName } from "./generate.js";
+import { packageName, sharedTokens } from "./tree-sitter.js";
 
+const standards = ["c99", "c17"];
 const warnings = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
+const sanitizer = [
+  "-O1",
+  "-g",
+  "-fsanitize=address,undefined",
+  "-fno-sanitize-recover=all",
+  "-fno-omit-frame-pointer",
+];
+const stem = packageName.replace(/^tree-sitter-/, "").replaceAll("-", "_");
+const sources = [
+  `bindings/c/tree_sitter/${packageName}.h`,
+  "bindings/node/binding.cc",
+  "bindings/python/binding.c",
+  `bindings/swift/${stem}.h`,
+  ...new Set(variants.flatMap(({ headers }) => headers)),
+  ...variants.map((variant) => variant.source),
+  "test/c/bindings.test.c",
+  scannerContract,
+];
 
 function versionMajor(command) {
   const version = run(command, ["--version"], { stdio: "pipe" }).stdout;
@@ -33,159 +52,118 @@ function checkExternalTokenOrder(clang, directory, src) {
   );
   const path = join(directory, "token-order.c");
   writeFileSync(path, ['#include "tokens.h"', ...assertions, ""].join("\n"));
-  for (const standard of ["c99", "c17"])
+  for (const standard of standards)
     run(clang, [
       `-std=${standard}`,
       ...warnings,
       "-I",
-      src,
+      sharedTokens ? "common" : src,
       "-fsyntax-only",
       path,
     ]);
 }
 
-function checkDiagnostics(clang, clangd, sources) {
+function checkAllocatorSymbols(clang, source) {
+  using directory = mkdtempDisposableSync(
+    join(tmpdir(), `${packageName}-scanner-`),
+  );
+  const object = join(directory.path, "scanner.o");
+  run(clang, [
+    "-std=c17",
+    ...warnings,
+    "-DTREE_SITTER_REUSE_ALLOCATOR",
+    "-c",
+    source,
+    "-o",
+    object,
+  ]);
+  const nm = process.platform === "win32" ? "llvm-nm" : "nm";
+  const { stdout } = run(nm, ["-u", object], { stdio: "pipe" });
+  const symbols = new Set(
+    stdout
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim().split(/\s+/).at(-1)?.replace(/^_/, "")),
+  );
+  const allocators = ["malloc", "calloc", "realloc", "free"];
+  if (allocators.some((name) => symbols.has(name)))
+    throw new Error(`${source} bypasses the Tree-sitter allocator.`);
+  if (!allocators.some((name) => symbols.has(`ts_current_${name}`)))
+    throw new Error(`${source} does not reference the Tree-sitter allocator.`);
+}
+
+function checkDiagnostics(clang, clangd) {
   configureClangd(clang);
   for (const source of sources) {
     run(clangd, ["--log=error", "--tweaks=", `--check=${source}`], {
       timeout: diagnosticTimeoutMs,
     });
   }
+  const flags = ["-std=c17", ...warnings, "-fsyntax-only"];
   for (const variant of variants) {
-    const flags = [
-      "-std=c17",
-      ...warnings,
-      "-I",
-      variant.includeDirectory,
-      "-fsyntax-only",
-    ];
     run(clang, [...flags, variant.source]);
-    for (const source of [...variant.headers, scannerContract])
-      run(clang, [
-        ...flags,
-        ...variant.contractArguments,
-        source.endsWith(".h") ? "-xc-header" : "-xc",
-        source,
-      ]);
+    for (const header of variant.headers)
+      run(clang, [...flags, ...variant.headerArguments, header]);
+    run(clang, [...flags, ...variant.contractArguments, scannerContract]);
+    if (variant.reuseAllocator) checkAllocatorSymbols(clang, variant.source);
   }
 }
 
-function checkAllocatorSymbols(clang, variant, directory) {
-  const object = join(directory, `scanner-reuse-${variant.name}.o`);
-  run(clang, [
-    "-std=c17",
-    ...warnings,
-    "-I",
-    variant.includeDirectory,
-    "-DTREE_SITTER_REUSE_ALLOCATOR",
-    "-c",
-    variant.source,
-    "-o",
-    object,
-  ]);
-  const symbols = new Set(
-    run("nm", ["-u", object], { stdio: "pipe" })
-      .stdout.split("\n")
-      .map((line) => line.trim().split(/ +/).at(-1)?.replace(/^_/, "")),
+function testScanners(clang, sanitize) {
+  using directory = mkdtempDisposableSync(
+    join(tmpdir(), `${packageName}-scanner-`),
   );
-  const allocators = ["malloc", "calloc", "realloc", "free"];
-  if (allocators.some((allocator) => symbols.has(allocator)))
-    throw new Error("Scanner bypasses the Tree-sitter allocator.");
-  if (!allocators.some((allocator) => symbols.has(`ts_current_${allocator}`)))
-    throw new Error("Scanner does not reference the Tree-sitter allocator.");
+  const binary = join(
+    directory.path,
+    process.platform === "win32" ? "scanner.exe" : "scanner",
+  );
+  for (const variant of variants)
+    checkExternalTokenOrder(clang, directory.path, variant.includeDirectory);
+  for (const standard of standards) {
+    const flags = [`-std=${standard}`, ...warnings];
+    for (const variant of variants) {
+      run(clang, [...flags, "-fsyntax-only", variant.source]);
+      for (const reuse of variant.reuseAllocator ? [false, true] : [false]) {
+        run(clang, [
+          ...flags,
+          ...(sanitize ? sanitizer : []),
+          ...variant.contractArguments,
+          ...(reuse ? ["-DTREE_SITTER_REUSE_ALLOCATOR"] : []),
+          scannerContract,
+          "-o",
+          binary,
+        ]);
+        run(binary, []);
+      }
+    }
+  }
 }
 
 function main(args) {
+  const [mode] = args;
   if (
     args.length > 1 ||
-    (args.length === 1 &&
-      !["--write", "--test", "--sanitize"].includes(args[0]))
-  ) {
+    ![undefined, "--write", "--test", "--sanitize"].includes(mode)
+  )
     throw new Error(
       "Usage: node scripts/check-c.js [--write | --test | --sanitize]",
     );
-  }
-  const sources = [
-    ...new Set([
-      "bindings/c/tree_sitter/tree-sitter-posix-sed.h",
-      ...goSources,
-      "bindings/node/binding.cc",
-      "bindings/python/binding.c",
-      "bindings/swift/posix_sed.h",
-
-      ...variants.flatMap((variant) => variant.headers),
-      ...variants.map((variant) => variant.source),
-      "test/c/bindings.test.c",
-      scannerContract,
-    ]),
-  ];
-  const testing = ["--test", "--sanitize"].includes(args[0]);
+  const testing = mode === "--test" || mode === "--sanitize";
   const { clang, clangd, clangFormat } = llvmCommands(testing);
-  if (
-    !testing &&
-    new Set([clang, clangd, clangFormat].map(versionMajor)).size !== 1
-  )
+  if (testing) {
+    testScanners(clang, mode === "--sanitize");
+    return;
+  }
+  if (new Set([clang, clangd, clangFormat].map(versionMajor)).size !== 1)
     throw new Error(
       "clang, clangd, and clang-format must use the same LLVM major version.",
     );
-
-  if (args[0] === "--write") {
+  if (mode === "--write") {
     run(clangFormat, ["-i", ...sources]);
     return;
   }
-  const sanitizerArguments =
-    args[0] === "--sanitize"
-      ? [
-          "-fsanitize=address,undefined",
-          "-fno-sanitize-recover=undefined",
-          "-fno-omit-frame-pointer",
-          "-g",
-        ]
-      : [];
-  const directory = mkdtempSync(join(tmpdir(), `${packageName}-scanner-`));
-  try {
-    if (!testing) {
-      checkDiagnostics(clang, clangd, sources);
-      for (const variant of variants) {
-        if (variant.reuseAllocator)
-          checkAllocatorSymbols(clang, variant, directory);
-      }
-      run(clangFormat, ["--dry-run", "--Werror", ...sources]);
-      return;
-    }
-    for (const variant of variants)
-      checkExternalTokenOrder(clang, directory, variant.includeDirectory);
-    for (const standard of ["c99", "c17"]) {
-      for (const variant of variants) {
-        const compilerArguments = [
-          ...sanitizerArguments,
-          `-std=${standard}`,
-          "-I",
-          variant.includeDirectory,
-        ];
-        run(clang, [...compilerArguments, "-fsyntax-only", variant.source]);
-        for (const reuse of variant.reuseAllocator ? [false, true] : [false]) {
-          const suffix = process.platform === "win32" ? ".exe" : "";
-          const name = `${variant.name}-${standard}${reuse ? "-reuse" : ""}`;
-          const binary = join(directory, `scanner-${name}${suffix}`);
-          run(clang, [
-            ...compilerArguments,
-            ...variant.contractArguments,
-            ...(reuse ? ["-DTREE_SITTER_REUSE_ALLOCATOR"] : []),
-            scannerContract,
-            "-o",
-            binary,
-          ]);
-          run(binary, []);
-          process.stdout.write(
-            `${variant.name}: scanner tests passed (${standard.toUpperCase()}${reuse ? ", reused allocator" : ""})\n`,
-          );
-        }
-      }
-    }
-  } finally {
-    rmSync(directory, { force: true, recursive: true });
-  }
+  checkDiagnostics(clang, clangd);
+  run(clangFormat, ["--dry-run", "--Werror", ...sources]);
 }
 
 if (import.meta.main) {

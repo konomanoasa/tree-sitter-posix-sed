@@ -113,7 +113,7 @@ function compileConsumer(directory, { prefix, lib, pc }) {
 }
 
 for (const build of windows ? ["CMake"] : ["CMake", "Make"]) {
-  test(`a C consumer uses the posix-sed grammars and highlights installed by ${build} from the npm archive`, () => {
+  test(`a C consumer uses the bindings and highlights installed by ${build} from the npm archive`, () => {
     using scratch = mkdtempDisposableSync(join(tmpdir(), "c-dist-"));
     const directory = scratch.path;
     const installed = installGrammar(build, directory);
@@ -126,9 +126,9 @@ for (const build of windows ? ["CMake"] : ["CMake", "Make"]) {
         "highlights.scm",
       ),
     );
-    assert.deepEqual(run(binary, highlights, directory).trim().split(/\r?\n/), [
-      "posix_sed: captured p",
-      "posix_sed_ere: captured p",
-    ]);
+    assert.deepEqual(
+      run(binary, highlights, directory).trim().split(/\r?\n/),
+      configuration.grammars.map(({ name }) => name),
+    );
   });
 }

@@ -1,43 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before } from "node:test";
+import Parser from "tree-sitter";
 import { createTreeSitter } from "../../scripts/tree-sitter.js";
 import { issueSignatures, parseCst, publicNodes } from "./cst.js";
 
-const commandTimeoutMs = 60_000;
-const cstOutputLimitBytes = 16 * 1024 * 1024;
+export function createParser(language) {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  return parser;
+}
 
-let temporaryDirectory;
-
-let treeSitter;
-
-let fixtureNumber = 0;
-
-before(() => {
-  temporaryDirectory = mkdtempSync(
-    join(tmpdir(), "tree-sitter-posix-sed-parser-"),
-  );
-  try {
-    treeSitter = createTreeSitter();
-  } catch (error) {
-    rmSync(temporaryDirectory, { recursive: true, force: true });
-    throw error;
-  }
-});
-
-after(() => {
-  try {
-    treeSitter?.close();
-  } finally {
-    if (temporaryDirectory !== undefined) {
-      rmSync(temporaryDirectory, { recursive: true, force: true });
-    }
-  }
-});
-
-function applyEdits(source, edits) {
+export function applyEdits(source, edits) {
   let bytes = Buffer.from(source);
   for (const edit of edits) {
     const { byte, deleteBytes, insert } = edit;
@@ -68,29 +43,24 @@ function formatEdit({ byte, deleteBytes, insert }) {
   return `${byte} ${deleteBytes} ${insert}`;
 }
 
-function runParse(scope, source, args, edits = [], options = {}) {
-  const sourcePath = join(temporaryDirectory, `fixture-${fixtureNumber}.sed`);
-  fixtureNumber += 1;
-  writeFileSync(sourcePath, source);
-  const result = treeSitter.run(
-    [
-      "parse",
-      "--encoding",
-      "utf8",
-      "--scope",
-      scope,
-      ...args,
-      sourcePath,
-      ...(edits.length === 0 ? [] : ["--edits", ...edits.map(formatEdit)]),
-    ],
-    {
-      encoding: "utf8",
-      maxBuffer: cstOutputLimitBytes,
-      timeout: commandTimeoutMs,
-      ...options,
-    },
-  );
+let runner;
+
+before(() => {
+  runner = createTreeSitter();
+});
+after(() => runner?.close());
+
+const commandTimeoutMs = 60_000;
+const cstOutputLimitBytes = 16 * 1024 * 1024;
+
+function runParserCommand(args, options = {}) {
+  const result = runner.run(args, {
+    timeout: commandTimeoutMs,
+    maxBuffer: cstOutputLimitBytes,
+    ...options,
+  });
   assert.ifError(result.error);
+  assert.equal(result.signal, null);
   assert.ok(
     result.status === 0 || result.status === 1,
     (result.stdout ?? "") + result.stderr,
@@ -98,20 +68,45 @@ function runParse(scope, source, args, edits = [], options = {}) {
   return result;
 }
 
-function parse(scope, source, edits = []) {
+export const collatingTerms = [
+  ["collating_symbol", "."],
+  ["equivalence_class", "="],
+];
+
+let fixtureNumber = 0;
+
+export function runParse(scope, source, args, edits = [], options = {}) {
+  const path = join(runner.directory, `fixture-${fixtureNumber++}.sed`);
+  writeFileSync(path, source);
+  return runParserCommand(
+    [
+      "parse",
+      "--encoding",
+      "utf8",
+      "--scope",
+      scope,
+      ...args,
+      path,
+      ...(edits.length ? ["--edits", ...edits.map(formatEdit)] : []),
+    ],
+    options,
+  );
+}
+
+export function parse(scope, source, edits = []) {
   const result = runParse(scope, source, ["--cst"], edits);
   result.nodes = parseCst(result.stdout, applyEdits(source, edits));
   return result;
 }
 
-function parseSuccessfully(scope, source, edits = []) {
+export function parseSuccessfully(scope, source, edits = []) {
   const result = parse(scope, source, edits);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.doesNotMatch(result.stdout, /^[0-9: \t-]+•/m, result.stdout);
   return result;
 }
 
-function assertIncrementalContract(fresh, incremental, context) {
+export function assertIncrementalContract(fresh, incremental, context) {
   const freshIssues = issueSignatures(fresh.nodes);
   assert.deepEqual(
     issueSignatures(incremental.nodes),
@@ -132,11 +127,3 @@ function assertIncrementalContract(fresh, incremental, context) {
     );
   }
 }
-
-export {
-  applyEdits,
-  assertIncrementalContract,
-  parse,
-  parseSuccessfully,
-  runParse,
-};

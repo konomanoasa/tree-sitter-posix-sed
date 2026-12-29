@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   assertLicenses,
+  configuration,
+  packageName,
   referencePlatform,
   run,
   unpackNpmArchive,
@@ -16,18 +18,24 @@ test("a Swift package uses all public grammars and their highlights from the npm
   const source = unpackNpmArchive(directory);
   assertLicenses(source);
 
+  const moduleName = packageName
+    .split("-")
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join("");
   const manifest = JSON.parse(
     run("swift", ["package", "dump-package"], source),
   );
   if (referencePlatform) {
-    assert.equal(manifest.name, "TreeSitterPosixSed");
+    assert.equal(manifest.name, moduleName);
     assert.equal(manifest.cLanguageStandard, "c17");
     const libraries = manifest.targets.filter(({ type }) => type === "regular");
     assert.equal(libraries.length, 1);
     assert.equal(libraries[0].name, manifest.name);
-    assert.deepEqual(libraries[0].resources, [
-      { path: "bindings/swift/queries", rule: { copy: {} } },
-    ]);
+    const path =
+      configuration.grammars.length === 1
+        ? "queries"
+        : "bindings/swift/queries";
+    assert.deepEqual(libraries[0].resources, [{ path, rule: { copy: {} } }]);
   }
   const runtime = manifest.dependencies
     .flatMap(({ sourceControl }) => sourceControl)
@@ -52,7 +60,7 @@ let package = Package(
     .testTarget(
       name: "ConsumerTests",
       dependencies: [
-        .product(name: "TreeSitterPosixSed", package: "package"),
+        .product(name: "${moduleName}", package: "package"),
         .product(name: "SwiftTreeSitter", package: "swift-tree-sitter"),
       ],
       path: "test/swift"

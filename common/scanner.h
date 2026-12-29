@@ -6,11 +6,13 @@
 #endif
 #if SED_REGEX_EXTENDED
 #include "../posix_sed_ere/src/tokens.h"
+#include "../posix_sed_ere/src/tree_sitter/alloc.h"
+#include "../posix_sed_ere/src/tree_sitter/parser.h"
 #else
 #include "../src/tokens.h"
+#include "../src/tree_sitter/alloc.h"
+#include "../src/tree_sitter/parser.h"
 #endif
-#include "tree_sitter/alloc.h"
-#include "tree_sitter/parser.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -1181,7 +1183,6 @@ static inline RegexCharacter read_escaped_regex_character(
   return character;
 }
 
-// Whether the second backslash of a pair still waits for a delimiter or newline.
 static inline bool
 at_open_backslash_pair(TSLexer *lexer, const ScannerState *state) {
   if (!in_interval(state)) return lexer->lookahead == '\n';
@@ -2279,7 +2280,6 @@ scan_argument(TSLexer *lexer, ScannerState *state, const bool *valid_symbols) {
                                                  : ENCODED_REFERENCE_NUMBER;
     }
   }
-  // Each leaf is a backslash pair or a run without backslashes.
   const bool pair = lexer->lookahead == '\\';
   uint8_t length = 0;
   do {

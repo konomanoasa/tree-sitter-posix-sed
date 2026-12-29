@@ -24,7 +24,6 @@ fn main() {
     let directory = Path::new(directory);
     build
       .clone()
-      .include(directory)
       .files([directory.join("parser.c"), directory.join("scanner.c")])
       .compile(library);
   }
