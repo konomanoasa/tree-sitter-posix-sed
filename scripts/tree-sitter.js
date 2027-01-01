@@ -101,7 +101,7 @@ function resultStatus(result, command = "Tree-sitter CLI") {
   return result.status ?? 1;
 }
 
-export function createTreeSitter() {
+export function createTreeSitter(source = root) {
   const scratch = mkdtempDisposableSync(join(tmpdir(), `${packageName}-`));
   const directory = scratch.path;
   const parsers = join(directory, "parsers");
@@ -110,7 +110,7 @@ export function createTreeSitter() {
   try {
     mkdirSync(parsers);
     mkdirSync(library);
-    symlinkSync(root, join(parsers, packageName), "junction");
+    symlinkSync(source, join(parsers, packageName), "junction");
     writeFileSync(
       configPath,
       JSON.stringify({ "parser-directories": [parsers] }),
@@ -128,6 +128,7 @@ export function createTreeSitter() {
   return {
     directory,
     configPath,
+    library,
     close,
     [Symbol.dispose]: close,
     run(args, options = {}) {
@@ -140,7 +141,7 @@ export function createTreeSitter() {
           "Corpus updates are disabled. Edit test/corpus manually.",
         );
       return spawnSync(treeSitterExecutable(), args, {
-        cwd: root,
+        cwd: source,
         encoding: "utf8",
         maxBuffer: commandOutputLimitBytes,
         windowsHide: true,
