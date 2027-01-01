@@ -1,6 +1,6 @@
 [package]
 name = "konomanoasa-tree-sitter-posix-sed"
-version = "0.12.0"
+version = "0.12.1"
 description = "Tree-sitter grammars for POSIX sed."
 readme = "README.md"
 license = "MIT"
