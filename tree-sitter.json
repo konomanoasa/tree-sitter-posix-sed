@@ -27,7 +27,7 @@
     }
   ],
   "metadata": {
-    "version": "0.12.1",
+    "version": "0.12.2",
     "description": "Tree-sitter grammars for POSIX sed.",
     "license": "MIT",
     "links": {
